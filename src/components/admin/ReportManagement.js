@@ -3,6 +3,7 @@ import { Container, Row, Col, Modal, Form } from 'react-bootstrap';
 import { useLocation } from 'react-router-dom';
 import { barangayAPI, handleAPIError } from '../../services/api';
 import api from '../../services/api';
+import { todayPH } from '../../utils/serverTime';
 
 const reportsAPI = {
   getAll:  ()         => api.get('/reports'),
@@ -11,6 +12,28 @@ const reportsAPI = {
   delete:  (id)       => api.delete(`/reports/delete/${id}`),
   create:  (data)     => api.post('/reports/admin-create', data, { headers: { 'Content-Type': 'multipart/form-data' } }),
 };
+
+// ─── Missing pets (Lost & Found) ─────────────────────────────
+const lostPetsAPI = {
+  getAll:    ()           => api.get('/lost-pets'),
+  create:    (data)       => api.post('/lost-pets/create', data, { headers: { 'Content-Type': 'multipart/form-data' } }),
+  setStatus: (id, status) => api.put(`/lost-pets/${id}/${status}`),   // status: 'found' | 'lost'
+  remove:    (id)         => api.delete(`/lost-pets/${id}`),
+};
+const PET_SPECIES = [
+  { value: 'dog',   label: 'Dog',   icon: 'fa-dog' },
+  { value: 'cat',   label: 'Cat',   icon: 'fa-cat' },
+  { value: 'other', label: 'Other', icon: 'fa-paw' },
+];
+const speciesMeta = (v) => PET_SPECIES.find(s => s.value === v) || PET_SPECIES[2];
+const LOST_COLOR = '#6f42c1';
+const LOST_STATUS = {
+  lost:  { label: 'Still lost', color: '#dc3545', icon: 'fa-search' },
+  found: { label: 'Found',      color: '#198754', icon: 'fa-home' },
+};
+// "09123456789" -> "0912 345 6789"
+const formatPhone = (p) => (/^09\d{9}$/.test(p || '') ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : (p || ''));
+const EMPTY_LOST_FORM = { owner_name: '', contact_number: '', species: '', pet_name: '', breed: '', color: '', last_seen_date: '', barangay_id: '', address: '', description: '' };
 // ─── Status config ────────────────────────────────────────────
 const STATUS_CONFIG = {
   pending:          { label: 'Pending',          color: '#ffffff', bg: '#ffc107', border: '#e0a800' },
@@ -727,6 +750,28 @@ const [chartJsLoaded, setChartJsLoaded] = useState(!!window.Chart);
   const [filterBarangay, setFilterBarangay] = useState('all');
 const [filterSource, setFilterSource] = useState('all');
 
+  // Missing pets
+  const [lostPets, setLostPets]               = useState([]);
+  const [lostLoading, setLostLoading]         = useState(true);
+  const [lostTab, setLostTab]                 = useState('lost');
+  const [lostSearch, setLostSearch]           = useState('');
+  const [lostBrgy, setLostBrgy]               = useState('all');
+  const [lostPage, setLostPage]               = useState(1);
+  const [lostMenu, setLostMenu]               = useState(null);
+  const [selectedLost, setSelectedLost]       = useState(null);
+  const [lostAction, setLostAction]           = useState(null);   // { type: 'found' | 'lost' | 'remove', pet }
+  const [lostActionLoading, setLostActionLoading] = useState(false);
+  const [lostPhotoOpen, setLostPhotoOpen]     = useState(null);
+  const [showLostForm, setShowLostForm]       = useState(false);
+  const [lostForm, setLostForm]               = useState(EMPTY_LOST_FORM);
+  const [lostLat, setLostLat]                 = useState(null);
+  const [lostLng, setLostLng]                 = useState(null);
+  const [lostPhoto, setLostPhoto]             = useState(null);
+  const [lostPhotoPreview, setLostPhotoPreview] = useState('');
+  const [lostAgreed, setLostAgreed]           = useState(false);
+  const [lostFormError, setLostFormError]     = useState('');
+  const [lostSaving, setLostSaving]           = useState(false);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -1088,12 +1133,38 @@ const [filterSource, setFilterSource] = useState('all');
     .mm-lb-count { position: absolute; bottom: 1.25rem; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.75); font-size: 0.8rem; font-weight: 600; }
     .mm-alert.page { margin-bottom: 1.25rem; align-items: center; }
     .mm-alert.page span { flex: 1; }
+
+    /* ---------------- Missing pets ---------------- */
+    .lp-av { width: 42px; height: 42px; border-radius: 11px; overflow: hidden; flex-shrink: 0; background: rgba(111,66,193,0.1); color: ${LOST_COLOR}; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+    .lp-av img { width: 100%; height: 100%; object-fit: cover; }
+    .lp-tag { flex-shrink: 0; font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.05rem 0.4rem; border-radius: 5px; background: rgba(255,193,7,0.16); color: #8a6700; }
+    .ra-btn.purple { background: ${LOST_COLOR}; color: #fff; }
+    .ra-btn.purple:hover { background: #5a32a3; box-shadow: 0 6px 16px rgba(111,66,193,0.3); transform: translateY(-1px); }
+    .mm-species { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .mm-sp { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-radius: 10px; border: 1.5px solid #e5e7eb; background: #fff; font-weight: 600; font-size: 0.88rem; color: #374151; transition: all 0.15s ease; }
+    .mm-sp i { color: #9ca3af; }
+    .mm-sp.on { border-color: ${LOST_COLOR}; background: #f6f1ff; color: ${LOST_COLOR}; box-shadow: 0 0 0 3px rgba(111,66,193,0.14); }
+    .mm-sp.on i { color: ${LOST_COLOR}; }
+    .mm-drop { width: 120px; height: 120px; border-radius: 12px; border: 1.5px dashed #d1d5db; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; color: #6b7280; font-size: 0.8rem; font-weight: 600; cursor: pointer; margin: 0; }
+    .mm-drop i { color: #e0a800; }
+    .mm-drop:hover { border-color: #ffc107; background: #fffaeb; }
+    .mm-lost-photo { position: relative; width: 120px; height: 120px; border-radius: 12px; overflow: hidden; border: 1px solid #e5e7eb; }
+    .mm-lost-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .mm-lost-photo button { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: none; background: rgba(17,24,39,0.7); color: #fff; font-size: 0.72rem; }
+    .mm-terms { display: flex; gap: 0.65rem; align-items: flex-start; padding: 0.8rem 0.9rem; border-radius: 12px; border: 1.5px solid #e5e7eb; cursor: pointer; margin: 0; }
+    .mm-terms.on { border-color: ${LOST_COLOR}; background: #faf7ff; }
+    .mm-terms input { width: 18px; height: 18px; margin-top: 2px; flex-shrink: 0; accent-color: ${LOST_COLOR}; cursor: pointer; }
+    .mm-terms .tt { font-size: 0.86rem; font-weight: 700; color: #1f2328; }
+    .mm-terms .ts { font-size: 0.8rem; color: #6b7280; line-height: 1.5; }
+    .lp-big-photo { width: 100%; max-height: 300px; object-fit: contain; border-radius: 12px; background: #f6f7f9; border: 1px solid #eef0f3; cursor: zoom-in; margin-bottom: 1rem; }
+    .lp-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem 1rem; border-radius: 12px; background: #faf7ff; border: 1px solid rgba(111,66,193,0.25); margin-bottom: 1rem; }
+    .lp-contact .n { font-size: 1.1rem; font-weight: 800; color: #1f2328; letter-spacing: 0.02em; }
     .mm-alert.page button { border: none; background: transparent; color: inherit; width: 28px; height: 28px; border-radius: 7px; opacity: 0.7; }
   `;
 
 const location = useLocation();
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { loadData(); loadLostPets(); }, []);
 
 
   useEffect(() => {
@@ -1114,6 +1185,17 @@ const location = useLocation();
       }
     }
   }, [reports, location.state]);
+
+  // Opened from the map ("Open in Report Management" on a missing pet)
+  useEffect(() => {
+    if (location.state?.openLostId && lostPets.length > 0) {
+      const pet = lostPets.find(p => Number(p.id) === Number(location.state.openLostId));
+      if (pet) {
+        setSelectedLost(pet);
+        window.history.replaceState({}, '');
+      }
+    }
+  }, [lostPets, location.state]);
 
   useEffect(() => {
   if (showDropdown === null) return;
@@ -1208,6 +1290,109 @@ const location = useLocation();
       setError(message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadLostPets = async () => {
+    try {
+      const res = await lostPetsAPI.getAll();
+      setLostPets(res.data.lost_pets || []);
+    } catch (err) {
+      console.error('Failed to load missing pets:', err);
+    } finally {
+      setLostLoading(false);
+    }
+  };
+
+  const openLostForm = () => {
+    setLostForm({ ...EMPTY_LOST_FORM, last_seen_date: todayPH() });
+    setLostLat(null); setLostLng(null);
+    setLostPhoto(null); setLostPhotoPreview('');
+    setLostAgreed(false);
+    setLostFormError('');
+    setShowLostForm(true);
+  };
+
+  const setLostField = (name, value) => {
+    setLostForm(f => ({ ...f, [name]: value }));
+    if (lostFormError) setLostFormError('');
+  };
+
+  const handleLostPhoto = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { setLostFormError('The photo must be a JPG, PNG or WEBP image.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setLostFormError('The photo must be 5 MB or smaller.'); return; }
+    setLostPhoto(file);
+    setLostPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const submitLostForm = async () => {
+    if (lostSaving) return;
+    const f = lostForm;
+    const problem =
+      !f.owner_name.trim() ? "Please enter the owner's name." :
+      !/^09\d{9}$/.test(f.contact_number) ? 'Contact number must be 11 digits starting with 09.' :
+      !f.species ? 'Please choose the type of pet.' :
+      !f.pet_name.trim() ? "Please enter the pet's name." :
+      !f.color.trim() ? "Please enter the pet's color." :
+      !lostLat || !lostLng ? 'Please pin where the pet was last seen.' :
+      !f.barangay_id ? 'Please choose the barangay where the pet was last seen.' :
+      !f.address.trim() ? 'Please enter where the pet was last seen.' :
+      !f.last_seen_date ? 'Please enter when the pet was last seen.' :
+      f.last_seen_date > todayPH() ? 'The last seen date cannot be in the future.' :
+      !f.description.trim() ? 'Please add a short description of the pet.' :
+      !lostAgreed ? 'Please confirm that the owner agreed to post their contact number publicly.' : '';
+    if (problem) { setLostFormError(problem); return; }
+    setLostSaving(true);
+    try {
+      const fd = new FormData();
+      fd.append('owner_name', f.owner_name.trim());
+      fd.append('contact_number', f.contact_number);
+      fd.append('species', f.species);
+      fd.append('pet_name', f.pet_name.trim());
+      fd.append('breed', f.breed.trim());
+      fd.append('color', f.color.trim());
+      fd.append('last_seen_date', f.last_seen_date);
+      fd.append('last_seen_address', f.address.trim());
+      fd.append('barangay_id', f.barangay_id);
+      fd.append('latitude', lostLat);
+      fd.append('longitude', lostLng);
+      fd.append('description', f.description.trim());
+      fd.append('terms_accepted', '1');
+      if (lostPhoto) fd.append('photo', lostPhoto);
+      const res = await lostPetsAPI.create(fd);
+      setShowLostForm(false);
+      setLostTab('lost'); setLostPage(1);
+      await loadLostPets();
+      setSuccess(res.data?.message || 'Missing pet added.');
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      const { message } = handleAPIError(err);
+      setLostFormError(message);
+    } finally {
+      setLostSaving(false);
+    }
+  };
+
+  const confirmLostAction = async () => {
+    if (!lostAction || lostActionLoading) return;
+    setLostActionLoading(true);
+    try {
+      const { type, pet } = lostAction;
+      const res = type === 'remove' ? await lostPetsAPI.remove(pet.id) : await lostPetsAPI.setStatus(pet.id, type);
+      setLostAction(null);
+      setSelectedLost(null);
+      await loadLostPets();
+      setSuccess(res.data?.message || 'Done.');
+      setTimeout(() => setSuccess(''), 3500);
+    } catch (err) {
+      const { message } = handleAPIError(err);
+      setError(message);
+      setLostAction(null);
+    } finally {
+      setLostActionLoading(false);
     }
   };
 
@@ -1335,6 +1520,23 @@ const matchArchive = true;
     resolved: reports.filter(r => r.status === 'resolved').length,
     declined: reports.filter(r => r.status === 'declined').length,
   };
+  // Missing pets list
+  const lostCounts = {
+    lost: lostPets.filter(p => p.status === 'lost').length,
+    found: lostPets.filter(p => p.status === 'found').length,
+    all: lostPets.length,
+  };
+  const lostTerm = lostSearch.trim().toLowerCase();
+  const lostFiltered = lostPets.filter(p =>
+    (lostTab === 'all' || p.status === lostTab) &&
+    (lostBrgy === 'all' || String(p.barangay_id) === lostBrgy) &&
+    (!lostTerm || [p.pet_name, p.breed, p.color, p.owner_full_name, p.contact_number, p.last_seen_address, speciesMeta(p.species).label]
+      .join(' ').toLowerCase().includes(lostTerm)));
+  const lostPerPage = 8;
+  const lostPageCount = Math.max(1, Math.ceil(lostFiltered.length / lostPerPage));
+  const lostPageSafe = Math.min(lostPage, lostPageCount);
+  const lostPaged = lostFiltered.slice((lostPageSafe - 1) * lostPerPage, lostPageSafe * lostPerPage);
+
   const raPagerNumbers = (() => {
     const pages = [];
     let start = Math.max(1, currentPage - 1);
@@ -1352,7 +1554,7 @@ const matchArchive = true;
         {/* Header */}
         <div className="mb-4 ra-anim">
           <h2 className="ra-title rpt-title">Report Management</h2>
-          <p className="ra-sub">Review community and clinic reports of rabies cases, animal bites and rescues.</p>
+          <p className="ra-sub">Review community and clinic reports of rabies cases, animal bites and rescues, and missing pets.</p>
         </div>
 
         {error && (
@@ -1617,6 +1819,304 @@ const matchArchive = true;
             </div>
           )}
         </div>
+
+        {/* ══════════ MISSING PETS ══════════ */}
+        <div className="ra-panel ra-anim mt-4" style={{ '--d': '0.24s', overflow: 'visible' }}>
+          <div className="ra-panel-head" style={{ borderBottom: 'none', paddingBottom: 0 }}>
+            <div className="ra-head-ic" style={{ '--c': LOST_COLOR }}><i className="fas fa-paw" /></div>
+            <div>
+              <div className="ra-panel-title">Missing pets</div>
+              <div className="ra-panel-sub">Lost pets posted by the community and the City Vet. They also show in Lost &amp; Found on the community Reports page.</div>
+            </div>
+          </div>
+          <div className="ra-toolbar">
+            <div className="ra-tabs" role="tablist">
+              {[['lost', 'Still lost'], ['found', 'Found'], ['all', 'All']].map(([v, l]) => (
+                <button key={v} type="button" role="tab" aria-selected={lostTab === v}
+                  className={`ra-tab${lostTab === v ? ' on' : ''}`}
+                  onClick={() => { setLostTab(v); setLostPage(1); setLostMenu(null); }}>
+                  {v !== 'all' && <i className="dot" style={{ background: LOST_STATUS[v].color }} />}
+                  {l}<span className="count">{lostCounts[v]}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="ra-btn purple" onClick={openLostForm}>
+              <i className="fas fa-plus" /><span>Add missing pet</span>
+            </button>
+          </div>
+          <div className="ra-filters">
+            <div className="ra-search">
+              <i className="fas fa-search" />
+              <input className="ra-input" placeholder="Search pet, owner, contact, color..." value={lostSearch}
+                onChange={e => { setLostSearch(e.target.value); setLostPage(1); }} aria-label="Search missing pets" />
+              {lostSearch && (
+                <button type="button" className="ra-clear" onClick={() => setLostSearch('')} aria-label="Clear search"><i className="fas fa-times" /></button>
+              )}
+            </div>
+            <div className="ra-select">
+              <i className="fas fa-map-marker-alt" />
+              <select className="ra-input" value={lostBrgy} onChange={e => { setLostBrgy(e.target.value); setLostPage(1); }} aria-label="Barangay">
+                <option value="all">All barangays</option>
+                {barangays.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="rpt-card-body" style={{ padding: '0 1.25rem 0.5rem' }}>
+            {lostLoading ? (
+              <div style={{ padding: '0.5rem 0 1rem' }}>
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div key={i} className="d-flex align-items-center gap-3" style={{ padding: '0.85rem 0', borderBottom: '1px solid #f3f4f6', opacity: 1 - i * 0.2 }}>
+                    <div className="ra-skel" style={{ width: 42, height: 42, borderRadius: 11 }} />
+                    <div className="flex-grow-1"><div className="ra-skel mb-2" style={{ width: '28%', height: 13 }} /><div className="ra-skel" style={{ width: '18%', height: 10 }} /></div>
+                  </div>
+                ))}
+              </div>
+            ) : lostFiltered.length === 0 ? (
+              <div className="ra-empty">
+                <div className="ic" style={{ background: 'rgba(111,66,193,0.1)', color: LOST_COLOR }}><i className="fas fa-paw" /></div>
+                <h6>{lostTerm || lostBrgy !== 'all' ? 'No missing pets match' : lostTab === 'found' ? 'No found pets yet' : 'No missing pets right now'}</h6>
+                <p>{lostTerm || lostBrgy !== 'all' ? 'Try changing or clearing the filters.' : 'Lost pets posted by owners or added here will show in this list.'}</p>
+              </div>
+            ) : (
+              <div className="table-responsive" style={{ overflow: 'visible' }}>
+                <table className="ra-table rpt-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '27%' }}>Pet</th>
+                      <th className="mobile-hide-reporter" style={{ width: '20%' }}>Owner</th>
+                      <th className="mobile-hide" style={{ width: '22%' }}>Last seen</th>
+                      <th style={{ width: '13%' }}>Status</th>
+                      <th className="mobile-hide" style={{ width: '12%' }}>Posted</th>
+                      <th style={{ width: '6%' }} aria-label="Actions" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lostPaged.map((p, i) => {
+                      const sp = speciesMeta(p.species);
+                      const ls = LOST_STATUS[p.status] || LOST_STATUS.lost;
+                      const menuOpen = lostMenu === p.id;
+                      return (
+                        <tr key={p.id} className={menuOpen ? 'raised' : ''} style={{ animationDelay: `${i * 0.04}s` }}>
+                          <td>
+                            <div className="d-flex align-items-center gap-2" style={{ minWidth: 0 }}>
+                              <div className="lp-av">
+                                {p.photo ? <img src={getImgUrl(p.photo)} alt="" onError={e => { e.currentTarget.style.display = 'none'; }} /> : <i className={`fas ${sp.icon}`} />}
+                              </div>
+                              <div style={{ minWidth: 0 }}>
+                                <div className="ra-strong ra-ellipsis" title={p.pet_name}>{p.pet_name}</div>
+                                <div className="ra-muted ra-ellipsis">{sp.label}{p.breed ? ` · ${p.breed}` : ''} · {p.color}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="mobile-hide-reporter">
+                            <div className="d-flex align-items-center gap-1" style={{ minWidth: 0 }}>
+                              <span className="ra-strong ra-ellipsis" title={p.owner_full_name}>{p.owner_full_name || 'N/A'}</span>
+                              {p.added_by_office && <span className="lp-tag" title="Added by the City Vet">Walk-in</span>}
+                            </div>
+                            <div className="ra-muted">{formatPhone(p.contact_number)}</div>
+                          </td>
+                          <td className="mobile-hide">
+                            <div className="ra-strong" style={{ fontSize: '0.85rem' }}>{p.barangay_name || '—'} · {formatDate(p.last_seen_date)}</div>
+                            <div className="ra-muted ra-ellipsis" title={p.last_seen_address}>{p.last_seen_address}</div>
+                          </td>
+                          <td>
+                            <span className="ra-pill" style={{ color: ls.color, background: `color-mix(in srgb, ${ls.color} 12%, #fff)` }}>
+                              <i className={`fas ${ls.icon}`} />{ls.label}
+                            </span>
+                          </td>
+                          <td className="mobile-hide"><div style={{ fontSize: '0.85rem' }}>{formatDate(p.created_at)}</div></td>
+                          <td style={{ textAlign: 'right' }}>
+                            <div style={{ position: 'relative', display: 'inline-block' }}>
+                              <button type="button" className={`ra-icon-btn${menuOpen ? ' on' : ''}`} onClick={() => setLostMenu(menuOpen ? null : p.id)}
+                                aria-label="Missing pet options" aria-expanded={menuOpen}>
+                                <i className="fas fa-ellipsis-v" />
+                              </button>
+                              {menuOpen && (
+                                <>
+                                  <div onClick={() => setLostMenu(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
+                                  <div className="ra-menu" role="menu">
+                                    <button type="button" role="menuitem" className="ra-menu-item" onClick={() => { setSelectedLost(p); setLostMenu(null); }}>
+                                      <i className="fas fa-eye" />View details
+                                    </button>
+                                    <div className="ra-menu-sep" />
+                                    {p.status === 'lost' ? (
+                                      <button type="button" role="menuitem" className="ra-menu-item success" onClick={() => { setLostMenu(null); setLostAction({ type: 'found', pet: p }); }}>
+                                        <i className="fas fa-home" />Mark as found
+                                      </button>
+                                    ) : (
+                                      <button type="button" role="menuitem" className="ra-menu-item warn" onClick={() => { setLostMenu(null); setLostAction({ type: 'lost', pet: p }); }}>
+                                        <i className="fas fa-search" />Mark as still lost
+                                      </button>
+                                    )}
+                                    <button type="button" role="menuitem" className="ra-menu-item danger" onClick={() => { setLostMenu(null); setLostAction({ type: 'remove', pet: p }); }}>
+                                      <i className="fas fa-trash-alt" />Remove post
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {lostPageCount > 1 && (
+            <div className="ra-foot rpt-pagination">
+              <span className="ra-muted page-info" style={{ fontSize: '0.84rem' }}>
+                Showing <strong style={{ color: '#1f2328' }}>{(lostPageSafe - 1) * lostPerPage + 1}–{Math.min(lostPageSafe * lostPerPage, lostFiltered.length)}</strong> of {lostFiltered.length}
+              </span>
+              <div className="d-flex align-items-center gap-1">
+                <button type="button" className="ra-page nav page-btn" onClick={() => setLostPage(Math.max(lostPageSafe - 1, 1))} disabled={lostPageSafe === 1} aria-label="Previous page"><i className="fas fa-chevron-left" /></button>
+                {Array.from({ length: lostPageCount }, (_, k) => k + 1)
+                  .filter(n => Math.abs(n - lostPageSafe) <= 1 || (lostPageSafe === 1 && n === 3) || (lostPageSafe === lostPageCount && n === lostPageCount - 2))
+                  .map(n => (
+                    <button key={n} type="button" className={`ra-page page-btn${n === lostPageSafe ? ' on' : ''}`} onClick={() => setLostPage(n)}>{n}</button>
+                  ))}
+                <button type="button" className="ra-page nav page-btn" onClick={() => setLostPage(Math.min(lostPageSafe + 1, lostPageCount))} disabled={lostPageSafe === lostPageCount} aria-label="Next page"><i className="fas fa-chevron-right" /></button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ══════════ MISSING PET DETAILS ══════════ */}
+        <Modal show={!!selectedLost} onHide={() => setSelectedLost(null)} dialogClassName="mm-modal lg" className="mm-zoom-modal" scrollable>
+          {selectedLost && (() => {
+            const p = selectedLost;
+            const sp = speciesMeta(p.species);
+            const ls = LOST_STATUS[p.status] || LOST_STATUS.lost;
+            const info = [
+              { icon: 'fa-user', label: 'Owner', value: p.owner_full_name || 'N/A' },
+              { icon: 'fa-phone-alt', label: 'Contact no.', value: formatPhone(p.contact_number) || 'N/A' },
+              { icon: sp.icon, label: 'Type of pet', value: sp.label },
+              { icon: 'fa-dna', label: 'Breed', value: p.breed || 'Not given' },
+              { icon: 'fa-palette', label: 'Color', value: p.color, wide: true },
+              { icon: 'fa-calendar-day', label: 'Last seen on', value: formatDate(p.last_seen_date) },
+              { icon: 'fa-map', label: 'Barangay', value: p.barangay_name || '—' },
+              { icon: 'fa-map-marker-alt', label: 'Last seen at', value: p.last_seen_address, wide: true },
+              { icon: 'fa-calendar-plus', label: 'Posted', value: `${formatDate(p.created_at)} by ${p.added_by_office ? 'the City Vet (walk-in)' : 'the owner'}`, wide: true },
+              p.status === 'found' && { icon: 'fa-home', label: 'Found on', value: formatDate(p.found_at), wide: true },
+            ].filter(Boolean);
+            return (
+              <>
+                <Modal.Header closeButton className="mm-head" style={{ '--c': LOST_COLOR }}>
+                  <div className="mm-head-main">
+                    <div className="mm-head-ic"><i className={`fas ${sp.icon}`} /></div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="mm-chips">
+                        <span className="mm-chip" style={{ color: ls.color, background: `color-mix(in srgb, ${ls.color} 12%, #fff)` }}><i className={`fas ${ls.icon}`} />{ls.label}</span>
+                        <span className="mm-chip grey"><i className="fas fa-paw" />Missing pet</span>
+                      </div>
+                      <Modal.Title as="h5" className="mm-title">{p.pet_name}</Modal.Title>
+                    </div>
+                  </div>
+                </Modal.Header>
+                <Modal.Body className="mm-body">
+                  <Row className="g-4">
+                    <Col lg={7}>
+                      {p.photo && (
+                        <img className="lp-big-photo" src={getImgUrl(p.photo)} alt={p.pet_name}
+                          onClick={() => setLostPhotoOpen(getImgUrl(p.photo))} onError={e => { e.currentTarget.style.display = 'none'; }} />
+                      )}
+                      {p.contact_number && (
+                        <div className="lp-contact">
+                          <i className="fas fa-phone-alt" style={{ color: LOST_COLOR }} />
+                          <span className="n">{formatPhone(p.contact_number)}</span>
+                          <span className="ra-muted">{p.owner_full_name}</span>
+                          <a className="mm-btn ghost ms-auto" style={{ padding: '0.4rem 0.9rem', textDecoration: 'none' }} href={`tel:${p.contact_number}`}><i className="fas fa-phone" />Call</a>
+                        </div>
+                      )}
+                      <div className="mm-section-title"><i className="fas fa-info-circle" />Pet information</div>
+                      <div className="mm-grid">
+                        {info.map(it => (
+                          <div key={it.label} className={`mm-info${it.wide ? ' wide' : ''}`}>
+                            <div className="mm-info-ic"><i className={`fas ${it.icon}`} /></div>
+                            <div style={{ minWidth: 0 }}>
+                              <div className="mm-info-label">{it.label}</div>
+                              <div className="mm-info-value">{it.value}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mm-section-title mt-4"><i className="fas fa-align-left" />Description</div>
+                      <p className="mm-desc">{p.description}</p>
+                    </Col>
+                    <Col lg={5}>
+                      <div className="mm-section-title"><i className="fas fa-map-marker-alt" />Last seen here</div>
+                      <div className="mm-map" style={{ minHeight: 260 }}>
+                        <GoogleMapPicker lat={parseFloat(p.latitude)} lng={parseFloat(p.longitude)} readOnly={true} />
+                      </div>
+                      <div className="mm-section-title mt-4"><i className="fas fa-bolt" />Update</div>
+                      <div className="mm-actions">
+                        {p.status === 'lost' ? (
+                          <button type="button" className="mm-action" style={{ '--c': '#198754' }} onClick={() => setLostAction({ type: 'found', pet: p })}>
+                            <span className="mm-action-ic"><i className="fas fa-home" /></span>
+                            <span className="flex-grow-1 text-start">Mark as found</span>
+                            <i className="fas fa-chevron-right mm-action-arrow" />
+                          </button>
+                        ) : (
+                          <button type="button" className="mm-action" style={{ '--c': '#dc3545' }} onClick={() => setLostAction({ type: 'lost', pet: p })}>
+                            <span className="mm-action-ic"><i className="fas fa-search" /></span>
+                            <span className="flex-grow-1 text-start">Mark as still lost</span>
+                            <i className="fas fa-chevron-right mm-action-arrow" />
+                          </button>
+                        )}
+                        <button type="button" className="mm-action" style={{ '--c': '#6b7280' }} onClick={() => setLostAction({ type: 'remove', pet: p })}>
+                          <span className="mm-action-ic"><i className="fas fa-trash-alt" /></span>
+                          <span className="flex-grow-1 text-start">Remove post</span>
+                          <i className="fas fa-chevron-right mm-action-arrow" />
+                        </button>
+                      </div>
+                    </Col>
+                  </Row>
+                </Modal.Body>
+                <Modal.Footer className="mm-foot">
+                  <button type="button" className="mm-btn primary" onClick={() => setSelectedLost(null)}>Close</button>
+                </Modal.Footer>
+              </>
+            );
+          })()}
+        </Modal>
+
+        {/* ══════════ MISSING PET: CONFIRM FOUND / STILL LOST / REMOVE ══════════ */}
+        <Modal show={!!lostAction} onHide={() => !lostActionLoading && setLostAction(null)} centered dialogClassName="mm-small" className="mm-zoom-modal" backdropClassName="mm-backdrop-top" style={{ zIndex: 1065 }}>
+          {lostAction && (() => {
+            const { type, pet } = lostAction;
+            const cfg = {
+              found:  { c: '#198754', icon: 'fa-home',      title: `Mark ${pet.pet_name} as found?`,      text: 'The post moves to Found. The owner\'s number is hidden from the community.', btn: 'Mark as found' },
+              lost:   { c: '#dc3545', icon: 'fa-search',    title: `Mark ${pet.pet_name} as still lost?`, text: 'The post goes back to Still lost in the community Lost & Found.',            btn: 'Mark as still lost' },
+              remove: { c: '#dc3545', icon: 'fa-trash-alt', title: 'Remove this post?',                     text: 'The post and its photo will be deleted. This cannot be undone.',             btn: 'Remove' },
+            }[type];
+            const sp = speciesMeta(pet.species);
+            return (
+              <>
+                <Modal.Body className="mm-small-body">
+                  <div className="mm-small-icon" style={{ '--c': cfg.c }}><i className={`fas ${cfg.icon}`} /></div>
+                  <h5 className="mm-small-title">{cfg.title}</h5>
+                  <p className="mm-small-text">{cfg.text}</p>
+                  <div className="mm-item" style={{ '--c': LOST_COLOR }}>
+                    <div className="mm-item-av"><i className={`fas ${sp.icon}`} /></div>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="mm-item-name">{pet.pet_name}</div>
+                      <div className="mm-item-meta">{sp.label} · {pet.owner_full_name || 'Owner'} · {pet.barangay_name || '—'}</div>
+                    </div>
+                  </div>
+                </Modal.Body>
+                <Modal.Footer className="mm-foot even">
+                  <button type="button" className="mm-btn ghost" onClick={() => setLostAction(null)} disabled={lostActionLoading}>Cancel</button>
+                  <button type="button" className="mm-btn solid" style={{ '--c': cfg.c }} onClick={confirmLostAction} disabled={lostActionLoading}>
+                    {lostActionLoading ? <><i className="fas fa-circle-notch fa-spin" />Saving…</> : <><i className={`fas ${cfg.icon}`} />{cfg.btn}</>}
+                  </button>
+                </Modal.Footer>
+              </>
+            );
+          })()}
+        </Modal>
 
         {/* ══════════ VIEW DETAILS MODAL ══════════ */}
         <Modal show={showViewModal} onHide={() => setShowViewModal(false)} dialogClassName="mm-modal lg" className="mm-zoom-modal" scrollable>
@@ -1908,6 +2408,159 @@ const matchArchive = true;
           <button type="button" className="mm-btn ghost" onClick={() => setShowGenerateModal(false)} disabled={generateLoading}>Cancel</button>
           <button type="button" className="mm-btn solid" style={{ '--c': '#dc3545' }} onClick={() => { if (!generateLoading) handleGenerateSubmit(); }} disabled={generateLoading}>
             {generateLoading ? <><i className="fas fa-circle-notch fa-spin" />Generating…</> : <><i className="fas fa-biohazard" />Generate report</>}
+          </button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Missing pet photo full view */}
+      {lostPhotoOpen && (
+        <div className="mm-lightbox" onClick={() => setLostPhotoOpen(null)}>
+          <img src={lostPhotoOpen} alt="Full view" onClick={e => e.stopPropagation()} />
+          <button type="button" className="mm-lb-btn close" onClick={() => setLostPhotoOpen(null)} aria-label="Close"><i className="fas fa-times" /></button>
+        </div>
+      )}
+
+      {/* ══════════ ADD MISSING PET MODAL ══════════ */}
+      <Modal show={showLostForm} onHide={() => !lostSaving && setShowLostForm(false)} backdrop="static" dialogClassName="mm-modal" className="mm-zoom-modal" scrollable>
+        <Modal.Header closeButton={!lostSaving} className="mm-head" style={{ '--c': LOST_COLOR }}>
+          <div className="mm-head-main">
+            <div className="mm-head-ic"><i className="fas fa-paw" /></div>
+            <div style={{ minWidth: 0 }}>
+              <div className="mm-kicker">Walk-in report</div>
+              <Modal.Title as="h5" className="mm-title">Add missing pet</Modal.Title>
+              <div className="mm-sub">For owners who report a lost pet at the office. It shows in the community Lost &amp; Found right away.</div>
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="mm-body">
+          {lostFormError && <div className="mm-alert danger"><i className="fas fa-exclamation-circle" /><span>{lostFormError}</span></div>}
+
+          <div className="mm-section">
+            <div className="mm-section-title"><i className="fas fa-user" />Owner</div>
+            <Row className="g-3">
+              <Col md={7}>
+                <Form.Label className="mm-label">Owner's name <span className="mm-req">*</span></Form.Label>
+                <Form.Control className="mm-input" maxLength={150} placeholder="Full name of the owner…" value={lostForm.owner_name} disabled={lostSaving}
+                  onChange={e => setLostField('owner_name', e.target.value)} />
+              </Col>
+              <Col md={5}>
+                <Form.Label className="mm-label">Contact number <span className="mm-req">*</span></Form.Label>
+                <Form.Control className={`mm-input${lostForm.contact_number && !/^09\d{9}$/.test(lostForm.contact_number) ? ' bad' : /^09\d{9}$/.test(lostForm.contact_number) ? ' good' : ''}`}
+                  type="tel" inputMode="numeric" maxLength={11} placeholder="09XXXXXXXXX" value={lostForm.contact_number} disabled={lostSaving}
+                  onChange={e => setLostField('contact_number', e.target.value.replace(/\D/g, '').slice(0, 11))} />
+              </Col>
+            </Row>
+          </div>
+
+          <div className="mm-section">
+            <div className="mm-section-title"><i className="fas fa-paw" />Pet</div>
+            <Form.Label className="mm-label">Type of pet <span className="mm-req">*</span></Form.Label>
+            <div className="mm-species mb-3">
+              {PET_SPECIES.map(s => (
+                <button key={s.value} type="button" disabled={lostSaving} className={`mm-sp${lostForm.species === s.value ? ' on' : ''}`}
+                  onClick={() => setLostField('species', s.value)} aria-pressed={lostForm.species === s.value}>
+                  <i className={`fas ${s.icon}`} />{s.label}
+                </button>
+              ))}
+            </div>
+            <Row className="g-3">
+              <Col md={6}>
+                <Form.Label className="mm-label">Pet's name <span className="mm-req">*</span></Form.Label>
+                <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Bantay" value={lostForm.pet_name} disabled={lostSaving}
+                  onChange={e => setLostField('pet_name', e.target.value)} />
+              </Col>
+              <Col md={6}>
+                <Form.Label className="mm-label">Breed <span className="mm-opt">optional</span></Form.Label>
+                <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Aspin, Shih Tzu, Puspin" value={lostForm.breed} disabled={lostSaving}
+                  onChange={e => setLostField('breed', e.target.value)} />
+              </Col>
+              <Col md={12}>
+                <Form.Label className="mm-label">Color <span className="mm-req">*</span></Form.Label>
+                <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Brown with white chest" value={lostForm.color} disabled={lostSaving}
+                  onChange={e => setLostField('color', e.target.value)} />
+              </Col>
+            </Row>
+          </div>
+
+          <div className="mm-section">
+            <div className="mm-section-title"><i className="fas fa-map-marker-alt" />Last seen</div>
+            <Form.Label className="mm-label">Pin where the pet was last seen <span className="mm-req">*</span></Form.Label>
+            <div className="mm-map">
+              <GoogleMapPicker
+                lat={lostLat} lng={lostLng} height="280px"
+                onLocationSelect={(pLat, pLng) => { setLostLat(pLat); setLostLng(pLng); if (lostFormError) setLostFormError(''); }}
+                onAddressResolve={(addr) => setLostForm(f => ({ ...f, address: addr }))}
+                onBarangayDetect={(areaStr, pLat, pLng) => {
+                  const match = findBarangay(barangays, areaStr, pLat, pLng);
+                  if (match) setLostForm(f => ({ ...f, barangay_id: String(match.id) }));
+                }}
+              />
+            </div>
+            {lostLat && lostLng ? (
+              <div className="mm-pin ok">
+                <i className="fas fa-check-circle" />
+                <span>Location pinned <span className="mm-mono">{lostLat.toFixed(5)}, {lostLng.toFixed(5)}</span></span>
+                <button type="button" disabled={lostSaving} onClick={() => { setLostLat(null); setLostLng(null); }}><i className="fas fa-times" />Clear</button>
+              </div>
+            ) : (
+              <div className="mm-pin"><i className="fas fa-hand-pointer" />Click inside Muntinlupa City to drop a pin. The barangay and place fill in automatically.</div>
+            )}
+            <Row className="g-3 mt-1">
+              <Col md={6}>
+                <Form.Label className="mm-label">Barangay <span className="mm-req">*</span></Form.Label>
+                <Form.Select className="mm-input" value={lostForm.barangay_id} disabled={lostSaving} onChange={e => setLostField('barangay_id', e.target.value)}>
+                  <option value="">Pin the map or choose…</option>
+                  {[...barangays].sort((a, b) => a.name.localeCompare(b.name)).map(b => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
+                </Form.Select>
+              </Col>
+              <Col md={6}>
+                <Form.Label className="mm-label">Date last seen <span className="mm-req">*</span></Form.Label>
+                <Form.Control className="mm-input" type="date" max={todayPH()} value={lostForm.last_seen_date} disabled={lostSaving}
+                  onChange={e => setLostField('last_seen_date', e.target.value)} />
+              </Col>
+              <Col md={12}>
+                <Form.Label className="mm-label">Last seen at <span className="mm-req">*</span></Form.Label>
+                <Form.Control className="mm-input" placeholder="Street, landmark or place…" value={lostForm.address} disabled={lostSaving}
+                  onChange={e => setLostField('address', e.target.value)} />
+              </Col>
+            </Row>
+          </div>
+
+          <div className="mm-section">
+            <div className="mm-section-title"><i className="fas fa-align-left" />Description <span className="mm-req">*</span></div>
+            <Form.Control className="mm-input" as="textarea" rows={3} maxLength={1000} style={{ resize: 'none' }} disabled={lostSaving}
+              placeholder="Size, collar, marks, behavior, and anything that helps people recognize the pet."
+              value={lostForm.description} onChange={e => setLostField('description', e.target.value)} />
+          </div>
+
+          <div className="mm-section">
+            <div className="mm-section-title"><i className="fas fa-camera" />Photo <span className="mm-opt">optional</span></div>
+            {lostPhotoPreview ? (
+              <div className="mm-lost-photo">
+                <img src={lostPhotoPreview} alt="Pet" />
+                <button type="button" onClick={() => { setLostPhoto(null); setLostPhotoPreview(''); }} disabled={lostSaving} aria-label="Remove photo"><i className="fas fa-times" /></button>
+              </div>
+            ) : (
+              <label className="mm-drop">
+                <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handleLostPhoto} disabled={lostSaving} />
+                <i className="fas fa-plus" /><span>Add photo</span>
+              </label>
+            )}
+            <div className="mm-hint">JPG, PNG or WEBP, up to 5 MB.</div>
+          </div>
+
+          <label className={`mm-terms${lostAgreed ? ' on' : ''}`}>
+            <input type="checkbox" checked={lostAgreed} onChange={e => { setLostAgreed(e.target.checked); if (lostFormError) setLostFormError(''); }} disabled={lostSaving} />
+            <span>
+              <span className="tt d-block">The owner agreed to post their contact number publicly <span className="mm-req">*</span></span>
+              <span className="ts">The number{lostForm.contact_number ? ` ${formatPhone(lostForm.contact_number)}` : ''}, the pet's details, photo and last seen location will be visible to the community in Lost &amp; Found.</span>
+            </span>
+          </label>
+        </Modal.Body>
+        <Modal.Footer className="mm-foot">
+          <button type="button" className="mm-btn ghost" onClick={() => setShowLostForm(false)} disabled={lostSaving}>Cancel</button>
+          <button type="button" className="mm-btn solid" style={{ '--c': LOST_COLOR }} onClick={submitLostForm} disabled={lostSaving || !lostAgreed}>
+            {lostSaving ? <><i className="fas fa-circle-notch fa-spin" />Saving…</> : <><i className="fas fa-bullhorn" />Post missing pet</>}
           </button>
         </Modal.Footer>
       </Modal>

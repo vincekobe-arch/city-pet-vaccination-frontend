@@ -1,7 +1,7 @@
 // COMMUNITY Map Status — save as src/components/owner/MapStatus.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Alert } from 'react-bootstrap';
-import { reportsAPI, clinicAPI, handleAPIError } from '../../services/api';
+import api, { reportsAPI, clinicAPI, handleAPIError } from '../../services/api';
 import { createHeatLayer, useRabiesForecast, HeatLegend, ForecastList, ForecastStyles } from '../common/RabiesForecast';
 
 const INFO_WINDOW_CSS = `
@@ -79,6 +79,39 @@ const getDistMeters = (lat1, lng1, lat2, lng2) => {
 };
 
 // Escape text from the database before putting it inside map popups
+
+/* ------------------------------------------------------------------ */
+/* Missing pets (Lost & Found)                                         */
+/* ------------------------------------------------------------------ */
+const LOST_COLOR  = '#8b5cf6';   // still lost
+const FOUND_COLOR = '#22c55e';   // found
+const LOST_SPECIES = {
+  dog:   { label: 'Dog',   icon: 'fa-dog' },
+  cat:   { label: 'Cat',   icon: 'fa-cat' },
+  other: { label: 'Other', icon: 'fa-paw' },
+};
+const lostSpecies = (v) => LOST_SPECIES[v] || LOST_SPECIES.other;
+// "09123456789" -> "0912 345 6789"
+const lostPhone = (p) => (/^09\d{9}$/.test(p || '') ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : (p || ''));
+const LOST_API_BASE = (window.location.hostname === 'localhost'
+  ? 'http://localhost/city-pet-vaccination-api'
+  : 'https://city-pet-vaccination-api.onrender.com').replace(/\/+$/, '');
+const lostImg = (img) => (!img ? '' : /^(https?:|data:|blob:)/.test(img) ? img : `${LOST_API_BASE}/${img.replace(/^\/+/, '')}`);
+// Map pin with a paw print
+const lostPinSvg = (color) => `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
+    <path d="M16 1C8 1 2 7 2 15c0 10 14 25 14 25s14-15 14-25C30 7 24 1 16 1z" fill="${color}" stroke="white" stroke-width="2"/>
+    <ellipse cx="16" cy="19.2" rx="4.6" ry="3.9" fill="#ffffff"/>
+    <circle cx="10.9" cy="14.2" r="1.9" fill="#ffffff"/><circle cx="14.2" cy="11.4" r="1.9" fill="#ffffff"/>
+    <circle cx="17.8" cy="11.4" r="1.9" fill="#ffffff"/><circle cx="21.1" cy="14.2" r="1.9" fill="#ffffff"/>
+  </svg>`)}`;
+const LOST_FILTERS = [
+  { v: 'lost',  label: 'Missing pets' },
+  { v: 'found', label: 'Found pets' },
+  { v: 'all',   label: 'Missing & found' },
+  { v: 'off',   label: 'Hide pets' },
+];
+
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 const toDate = (value) => (value ? new Date(String(value).replace(' ', 'T')) : null);
@@ -167,6 +200,14 @@ export default function OwnerMapStatus() {
   const forecast = useRabiesForecast();
   const [clinicQuery,  setClinicQuery]  = useState('');
   const [activeClinic, setActiveClinic] = useState(null);
+
+  // Missing pets (Lost & Found)
+  const lostMarkersRef = useRef({});
+  const lostAnimRef    = useRef([]);
+  const lostFocusRef   = useRef(null);
+  const [lostPets,      setLostPets]      = useState([]);
+  const [lostFilter,    setLostFilter]    = useState('lost');
+  const [lostSpeciesF,  setLostSpeciesF]  = useState('all');
 
   // Load Google Maps
   useEffect(() => {
@@ -478,6 +519,104 @@ export default function OwnerMapStatus() {
     if (window.innerWidth < 992 && mapRef.current) mapRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
+
+  const lostPopupHtml = (p) => {
+    const sp = lostSpecies(p.species);
+    const found = p.status === 'found';
+    const color = found ? FOUND_COLOR : LOST_COLOR;
+    const field = (label, value) => `<div><div style="font-size:0.7rem;color:#6b7280;">${label}</div><div style="font-size:0.82rem;color:#1f2328;font-weight:600;">${value}</div></div>`;
+    return `
+      <div style="width:250px;font-family:inherit;">
+        ${p.photo ? `<img src="${esc(lostImg(p.photo))}" alt="" style="display:block;width:100%;height:130px;object-fit:cover;" onerror="this.style.display='none'"/>` : ''}
+        <div style="padding:0.8rem 0.95rem;border-bottom:1px solid #eef0f3;border-left:4px solid ${color};">
+          <div style="font-weight:700;font-size:0.95rem;color:#1f2328;padding-right:22px;">${esc(p.pet_name)}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;">
+            <span style="font-size:0.68rem;font-weight:700;color:${found ? '#15803d' : '#6d28d9'};background:${color}1f;padding:1px 8px;border-radius:20px;">${found ? 'Found' : 'Missing pet'}</span>
+            <span style="font-size:0.74rem;color:#6b7280;">${esc(sp.label)}${p.breed ? ` · ${esc(p.breed)}` : ''} · ${esc(p.color)}</span>
+          </div>
+        </div>
+        <div style="padding:0.75rem 0.95rem;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.6rem;">
+            ${field('Last seen', esc(formatDate(p.last_seen_date)))}
+            ${field('Barangay', esc(p.barangay_name || '—'))}
+            <div style="grid-column:1 / -1;">${field('Place', esc(p.last_seen_address || '—'))}</div>
+            
+          </div>
+          ${p.description ? `<div style="font-size:0.78rem;color:#374151;background:#f6f7f9;border-radius:8px;padding:0.45rem 0.6rem;margin-bottom:0.6rem;line-height:1.4;max-height:64px;overflow:hidden;">${esc(p.description)}</div>` : ''}
+          ${!found && p.contact_number ? `<a href="tel:${esc(p.contact_number)}" style="display:block;text-align:center;font-size:0.8rem;font-weight:700;color:#ffffff;background:${LOST_COLOR};border-radius:8px;padding:0.5rem;text-decoration:none;">Call owner · ${esc(lostPhone(p.contact_number))}</a>` : ''}
+          ${found ? `<div style="font-size:0.78rem;color:#15803d;background:#22c55e14;border-radius:8px;padding:0.45rem 0.6rem;">This pet is back home. Thank you for helping!</div>` : ''}
+        </div>
+      </div>`;
+  };
+
+  // Load missing pets (does not block the rest of the map)
+  useEffect(() => {
+    api.get('/lost-pets')
+      .then(res => setLostPets((res.data.lost_pets || []).filter(p => p.latitude && p.longitude)))
+      .catch(err => console.error('Failed to load missing pets:', err));
+  }, []);
+
+  const lostShown = lostPets.filter(p =>
+    lostFilter !== 'off' &&
+    (lostFilter === 'all' || p.status === lostFilter) &&
+    (lostSpeciesF === 'all' || p.species === lostSpeciesF));
+  const lostStill = lostPets.filter(p => p.status === 'lost' && (lostSpeciesF === 'all' || p.species === lostSpeciesF));
+
+  // Missing pet markers
+  useEffect(() => {
+    if (!mapInstanceRef.current || !mapReady) return;
+    const google = window.google;
+    const map = mapInstanceRef.current;
+    lostAnimRef.current.forEach(stop => stop());
+    lostAnimRef.current = [];
+    Object.values(lostMarkersRef.current).forEach(({ marker }) => marker.setMap(null));
+    lostMarkersRef.current = {};
+
+    lostShown.forEach((p, index) => {
+      const lat = parseFloat(p.latitude), lng = parseFloat(p.longitude);
+      if (isNaN(lat) || isNaN(lng)) return;
+      const found = p.status === 'found';
+      const marker = new google.maps.Marker({ position: { lat, lng }, zIndex: found ? 550 : 650, title: `${found ? 'Found' : 'Missing'}: ${p.pet_name}` });
+      lostAnimRef.current.push(popInMarker(marker, map, { url: lostPinSvg(found ? FOUND_COLOR : LOST_COLOR), w: 30, h: 40, ax: 15, ay: 39 }, 350 + index * 90));
+      const open = () => {
+        infoWindowRef.current.setContent(lostPopupHtml(p));
+        infoWindowRef.current.open({ map, anchor: marker });
+      };
+      marker.addListener('click', open);
+      lostMarkersRef.current[p.id] = { marker, open, lat, lng };
+    });
+
+    // A pet picked from the side list before its marker existed
+    const pending = lostFocusRef.current;
+    if (pending && lostMarkersRef.current[pending]) {
+      lostFocusRef.current = null;
+      setTimeout(() => focusLost({ id: pending }), 500);
+    }
+  }, [lostPets, lostFilter, lostSpeciesF, mapReady]);
+
+  useEffect(() => () => lostAnimRef.current.forEach(stop => stop()), []);
+
+  const focusLost = (pet) => {
+    const map = mapInstanceRef.current;
+    const entry = lostMarkersRef.current[pet.id];
+    if (!map) return;
+    if (!entry) {
+      // Its marker is hidden by the filters: show missing pets of every type, then open it
+      lostFocusRef.current = pet.id;
+      setLostFilter(pet.status === 'found' ? 'found' : 'lost');
+      setLostSpeciesF('all');
+      return;
+    }
+    map.panTo({ lat: entry.lat, lng: entry.lng });
+    map.setZoom(16);
+    entry.open();
+    if (!prefersReducedMotion()) {
+      entry.marker.setAnimation(window.google.maps.Animation.BOUNCE);
+      setTimeout(() => entry.marker.setAnimation(null), 1400);
+    }
+    if (window.innerWidth < 992 && mapRef.current) mapRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
   const zoomBy = (d) => {
     const m = mapInstanceRef.current;
     if (m) m.setZoom((m.getZoom() || 13) + d);
@@ -524,6 +663,7 @@ export default function OwnerMapStatus() {
         .dash-section > :nth-child(3) .dash-panel { animation-delay: calc(var(--d, 0.2s) + 0.16s); }
         .side-stack .dash-panel:nth-child(2) { animation-delay: 0.5s; }
         .side-stack .dash-panel:nth-child(3) { animation-delay: 0.6s; }
+        .side-stack .dash-panel:nth-child(4) { animation-delay: 0.7s; }
 
         @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 var(--c); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
         @keyframes radar    { to { transform: rotate(360deg); } }
@@ -570,6 +710,22 @@ export default function OwnerMapStatus() {
         .clinic-row:hover { background: ${t.subtle}; }
         .map-filter:focus-visible, .map-btn:focus-visible, .clinic-row:focus-visible { outline: 2px solid #ffc107; outline-offset: 2px; }
 
+        .lost-select { position: relative; display: flex; align-items: center; }
+        .lost-select select { appearance: none; border: none; background: transparent; color: #ffffff; font-size: 0.78rem; font-weight: 600; padding: 0.55rem 1.9rem 0.55rem 2rem; cursor: pointer; outline: none; }
+        .lost-select select option { color: #1f2328; }
+        .lost-select .paw { position: absolute; left: 0.8rem; font-size: 0.75rem; color: ${LOST_COLOR}; pointer-events: none; }
+        .lost-select .chev { position: absolute; right: 0.75rem; font-size: 0.62rem; color: #cfd6e4; pointer-events: none; }
+        .lost-select select:focus-visible { outline: 2px solid #ffc107; outline-offset: 2px; border-radius: 12px; }
+        .lost-row { width: 100%; text-align: left; border: none; background: transparent; display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.5rem; border-radius: 10px; cursor: pointer; transition: background 0.15s ease; }
+        .lost-row:hover { background: #f6f7f9; }
+        .lost-row:hover .chev { transform: translateX(3px); color: ${LOST_COLOR} !important; }
+        .lost-row .chev { transition: transform 0.2s ease, color 0.2s ease; }
+        .lost-row:focus-visible { outline: 2px solid #ffc107; outline-offset: 2px; }
+        .lost-av { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex-shrink: 0; background: ${LOST_COLOR}1f; color: #6d28d9; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; }
+        .lost-av img { width: 100%; height: 100%; object-fit: cover; }
+        .lost-legend { display: flex; align-items: center; gap: 0.35rem; font-size: 0.72rem; color: #cfd6e4; font-weight: 600; }
+        @media (max-width: 768px) { .lost-select select { max-width: 150px; } }
+
         .map-col { display: flex; flex-direction: column; }
         .map-card { position: relative; flex: 1 1 auto; height: 100%; min-height: 560px; border-radius: 14px; overflow: hidden; border: 1px solid ${t.border}; box-shadow: 0 12px 32px rgba(16,24,40,0.10); }
         .map-fullscreen { position: fixed !important; top: 0; left: 0; width: 100vw; height: 100vh !important; z-index: 10002; border-radius: 0 !important; border: none !important; zoom: 1.3333; }
@@ -595,7 +751,7 @@ export default function OwnerMapStatus() {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.06em', color: '#198754', background: 'rgba(25,135,84,0.1)', padding: '0.15rem 0.5rem', borderRadius: '20px' }}>
                 <span className="pulse-dot" style={{ '--c': 'rgba(25,135,84,0.6)', width: '6px', height: '6px' }} />LIVE
               </span>
-              Active rabies cases and veterinary clinics in Muntinlupa City
+              Active rabies cases, missing pets and veterinary clinics in Muntinlupa City
             </div>
           </Col>
           <Col xs={12} md="auto" className="mt-3 mt-md-0">
@@ -629,6 +785,7 @@ export default function OwnerMapStatus() {
             <div className={`dash-panel map-card ${isFullscreen ? 'map-fullscreen' : ''}`}>
               {/* Top bar */}
               <div style={{ position: 'absolute', top: 12, left: 12, right: 12, zIndex: 10, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', pointerEvents: 'none', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', pointerEvents: 'auto' }}>
                 <div className="seg" style={{ pointerEvents: 'auto' }} role="group" aria-label="Filter cases">
                   <span className="seg-indicator" style={{ transform: `translateX(${FILTERS.findIndex(f => f.v === filterStatus) * 96}px)` }} />
                   {FILTERS.map(f => (
@@ -637,6 +794,28 @@ export default function OwnerMapStatus() {
                       {f.label}
                     </button>
                   ))}
+                </div>
+                  <div className="glass lost-select" title="Show missing pets reported by owners">
+                    <i className="fas fa-paw paw" />
+                    <select value={lostFilter} onChange={e => setLostFilter(e.target.value)} aria-label="Missing pets on the map">
+                      {LOST_FILTERS.map(f => (
+                        <option key={f.v} value={f.v}>
+                          {f.label}{f.v === 'lost' ? ` (${lostPets.filter(p => p.status === 'lost').length})` : f.v === 'found' ? ` (${lostPets.filter(p => p.status === 'found').length})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <i className="fas fa-chevron-down chev" />
+                  </div>
+                  {lostFilter !== 'off' && (
+                    <div className="glass lost-select">
+                      <i className={`fas ${lostSpeciesF === 'all' ? 'fa-paw' : lostSpecies(lostSpeciesF).icon} paw`} />
+                      <select value={lostSpeciesF} onChange={e => setLostSpeciesF(e.target.value)} aria-label="Type of pet">
+                        <option value="all">All pets</option>
+                        {Object.entries(LOST_SPECIES).map(([k, s]) => <option key={k} value={k}>{s.label === 'Other' ? 'Other pets' : `${s.label}s`}</option>)}
+                      </select>
+                      <i className="fas fa-chevron-down chev" />
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', pointerEvents: 'auto' }}>
                   <button type="button" className={`glass heat-toggle ${showHeat ? 'on' : ''}`} onClick={() => setShowHeat(v => !v)} aria-pressed={showHeat}
@@ -684,6 +863,32 @@ export default function OwnerMapStatus() {
 
             <Panel icon="fa-fire" iconColor="#dc2626" title="Rabies risk forecast" subtitle="Next 30 days · turn on Show heatmap to see it on the map">
               <ForecastList forecast={forecast} rows={4} />
+            </Panel>
+
+            <Panel icon="fa-paw" iconColor={LOST_COLOR} title="Missing pets" subtitle="Still lost · select a pet to see where it was last seen"
+              action={<span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#6d28d9', background: `${LOST_COLOR}1f`, padding: '0.2rem 0.55rem', borderRadius: '20px' }}>{lostStill.length}</span>}>
+              {lostStill.length === 0 ? (
+                <div style={{ padding: '0.75rem 0', textAlign: 'center', fontSize: '0.82rem', color: t.faint }}>
+                  <i className="fas fa-paw me-1" />No missing pets right now.
+                </div>
+              ) : (
+                <div className="stagger" style={{ maxHeight: '230px', overflowY: 'auto', margin: '0 -0.5rem' }}>
+                  {lostStill.slice(0, 20).map(p => (
+                    <button key={p.id} type="button" className="lost-row" onClick={() => focusLost(p)}>
+                      <div className="lost-av">
+                        {p.photo ? <img src={lostImg(p.photo)} alt="" onError={e => { e.currentTarget.style.display = 'none'; }} /> : <i className={`fas ${lostSpecies(p.species).icon}`} />}
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: '0.85rem', fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.pet_name}</div>
+                        <div style={{ fontSize: '0.75rem', color: t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {lostSpecies(p.species).label} · {p.barangay_name || 'Muntinlupa'} · {formatDate(p.last_seen_date)}
+                        </div>
+                      </div>
+                      <i className="fas fa-chevron-right chev" style={{ fontSize: '0.7rem', color: t.faint }} />
+                    </button>
+                  ))}
+                </div>
+              )}
             </Panel>
 
             <Panel icon="fa-clinic-medical" iconColor={CLINIC} title="Vet clinics" subtitle="Select a clinic to see it on the map" bodyStyle={{ padding: '0.2rem 0.75rem 0.75rem' }}

@@ -64,6 +64,7 @@ import SessionInvalidatedModal from './components/common/SessionInvalidatedModal
 import NotFound from './components/common/NotFound';
 import Forbidden from './components/common/Forbidden';
 import IdleTimeoutManager from './components/common/IdleTimeoutManager';
+import WalkInLogs from './components/common/WalkInLogs';
 
 // Scroll to Top Component
 function ScrollToTop() {
@@ -197,6 +198,7 @@ function MainContent({ user, handleLogin, darkMode }) {
         <Route path="/admin/map-status" element={guard(user, 'barangay_official', <MapStatus />)} />
         <Route path="/admin/inventory" element={guard(user, 'barangay_official', <InventoryManagement />)} />
         <Route path="/admin/clinics" element={guard(user, 'barangay_official', <ClinicManagement />)} />
+        <Route path="/admin/walk-in-logs" element={guard(user, 'barangay_official', <WalkInLogs />)} />
 
         {/* Pet Owner */}
         <Route path="/community/dashboard" element={guard(user, 'pet_owner', <OwnerDashboard />)} />
@@ -211,6 +213,7 @@ function MainContent({ user, handleLogin, darkMode }) {
         <Route path="/clinic/records" element={guard(user, 'private_clinic', <ClinicRecordManagement />)} />
         <Route path="/clinic/reports" element={guard(user, 'private_clinic', <ClinicReports />)} />
         <Route path="/clinic/inventory" element={guard(user, 'private_clinic', <ClinicInventoryManagement />)} />
+        <Route path="/clinic/walk-in-logs" element={guard(user, 'private_clinic', <WalkInLogs />)} />
 
         {/* Vet Card View (opens in a new tab from Vet Cards / My Pets) */}
         <Route path="/vet-card-view/:petId" element={user ? <VetCardView /> : <NotFound />} />

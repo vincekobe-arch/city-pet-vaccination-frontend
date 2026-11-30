@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Modal } from 'react-bootstrap';
 import { activityLogAPI, handleAPIError } from '../../services/api';
+import { todayPH } from '../../utils/serverTime';
 
 const ROLE_LABELS = {
   barangay_official: 'City Vet Admin',
@@ -12,6 +14,7 @@ const TYPE_OPTIONS = [
   { value: 'deworming', label: 'Deworming' },
   { value: 'sterilization', label: 'Sterilization' },
   { value: 'microchip', label: 'Microchip' },
+  { value: 'walk_in', label: 'Walk-ins' },
   { value: 'seminar', label: 'Seminar' },
   { value: 'other', label: 'Other Events' },
 ];
@@ -23,7 +26,33 @@ const TYPE_META = {
   sterilization: { color: '#198754', icon: 'fa-cut' },
   microchip:     { color: '#d63384', icon: 'fa-microchip' },
   other:         { color: '#6f42c1', icon: 'fa-calendar-check' },
+  walk_in:       { color: '#fd7e14', icon: 'fa-walking' },
+  system:        { color: '#6b7280', icon: 'fa-cog' },
+  // system log types
+  login:               { color: '#0d6efd', icon: 'fa-sign-in-alt' },
+  account_locked:      { color: '#dc3545', icon: 'fa-lock' },
+  account_created:     { color: '#198754', icon: 'fa-user-plus' },
+  account_updated:     { color: '#6b7280', icon: 'fa-user-edit' },
+  account_deactivated: { color: '#dc3545', icon: 'fa-user-slash' },
+  account_restored:    { color: '#198754', icon: 'fa-user-check' },
+  password_reset:      { color: '#e0a800', icon: 'fa-key' },
+  password_changed:    { color: '#0d6efd', icon: 'fa-key' },
+  lost_pet_added:      { color: '#6f42c1', icon: 'fa-paw' },
+  lost_pet_found:      { color: '#198754', icon: 'fa-home' },
+  lost_pet_reopened:   { color: '#dc3545', icon: 'fa-search' },
+  lost_pet_removed:    { color: '#dc3545', icon: 'fa-trash-alt' },
+  walk_in_updated:     { color: '#fd7e14', icon: 'fa-edit' },
+  walk_in_deleted:     { color: '#dc3545', icon: 'fa-trash-alt' },
 };
+
+const CATEGORY_TAGS = {
+  record: { label: 'Record', bg: 'rgba(255,193,7,0.16)', fg: '#8a6700' },
+  event:  { label: 'Event',  bg: 'rgba(13,110,253,0.1)', fg: '#0d6efd' },
+  system: { label: 'System', bg: 'rgba(107,114,128,0.12)', fg: '#4b5563' },
+};
+
+// One key per person who performed an action (used by the export modal)
+const userKey = (log) => `${log.performed_by_role || ''}|${log.performed_by_username || log.performed_by_name || ''}`;
 
 const STATUS_COLORS = {
   active: '#198754',
@@ -32,6 +61,8 @@ const STATUS_COLORS = {
   completed: '#6b7280',
   archived: '#dc3545',
   cancelled: '#dc3545',
+  success: '#198754',
+  locked: '#dc3545',
 };
 
 const PAGE_SIZE = 10;
@@ -71,6 +102,15 @@ const ActivityLogs = () => {
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+
+  // Export modal
+  const [showExport, setShowExport] = useState(false);
+  const [exportUsers, setExportUsers] = useState([]);          // selected user keys
+  const [userSearch, setUserSearch] = useState('');
+  const [exportRange, setExportRange] = useState('today');     // today | range | all
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+  const [exportCategory, setExportCategory] = useState('');
 
   useEffect(() => {
     loadLogs();
@@ -113,7 +153,7 @@ const ActivityLogs = () => {
       if (term) {
         const haystack = [
           log.performed_by_name, log.organization, log.action, log.item_name,
-          log.pet_name, log.registration_number, log.owner_name, log.location,
+          log.pet_name, log.registration_number, log.owner_name, log.location, log.details,
         ].join(' ').toLowerCase();
         if (!haystack.includes(term)) return false;
       }
@@ -124,7 +164,65 @@ const ActivityLogs = () => {
   const counts = useMemo(() => ({
     records: filteredLogs.filter((l) => l.category === 'record').length,
     events: filteredLogs.filter((l) => l.category === 'event').length,
+    system: filteredLogs.filter((l) => l.category === 'system').length,
   }), [filteredLogs]);
+
+  // Everyone who appears in the logs, for the export modal
+  const people = useMemo(() => {
+    const map = new Map();
+    logs.forEach((log) => {
+      const key = userKey(log);
+      const cur = map.get(key) || {
+        key,
+        name: log.performed_by_name || log.performed_by_username || 'Unknown',
+        org: log.organization || ROLE_LABELS[log.performed_by_role] || '',
+        role: log.performed_by_role,
+        count: 0,
+      };
+      cur.count += 1;
+      map.set(key, cur);
+    });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [logs]);
+
+  const shownPeople = useMemo(() => {
+    const t = userSearch.trim().toLowerCase();
+    return t ? people.filter((p) => `${p.name} ${p.org}`.toLowerCase().includes(t)) : people;
+  }, [people, userSearch]);
+
+  const exportLogs = useMemo(() => {
+    const today = todayPH();
+    const chosen = new Set(exportUsers);
+    return logs.filter((log) => {
+      if (!chosen.has(userKey(log))) return false;
+      if (exportCategory && log.category !== exportCategory) return false;
+      const day = (log.created_at || '').slice(0, 10);
+      if (exportRange === 'today') return day === today;
+      if (exportRange === 'range') {
+        if (exportFrom && day < exportFrom) return false;
+        if (exportTo && day > exportTo) return false;
+      }
+      return true;
+    });
+  }, [logs, exportUsers, exportRange, exportFrom, exportTo, exportCategory]);
+
+  const openExport = () => {
+    setExportUsers(people.map((p) => p.key));
+    setUserSearch('');
+    setExportRange('today');
+    setExportFrom(filters.dateFrom || '');
+    setExportTo(filters.dateTo || '');
+    setExportCategory(filters.category || '');
+    setShowExport(true);
+  };
+  const toggleUser = (key) =>
+    setExportUsers((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  const allShownChecked = shownPeople.length > 0 && shownPeople.every((p) => exportUsers.includes(p.key));
+  const toggleAllShown = () => {
+    const keys = shownPeople.map((p) => p.key);
+    setExportUsers((prev) => (allShownChecked ? prev.filter((k) => !keys.includes(k)) : [...new Set([...prev, ...keys])]));
+  };
+  const rangeInvalid = exportRange === 'range' && (!exportFrom || !exportTo || exportFrom > exportTo);
 
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
   const pageLogs = filteredLogs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -143,7 +241,7 @@ const ActivityLogs = () => {
     return out;
   }, [page, totalPages]);
 
-  const exportCSV = () => {
+  const exportCSV = (list) => {
     const headers = [
       'Log ID', 'Date Added', 'Time Added', 'Performed By', 'Username', 'Role',
       'Organization / Clinic', 'Clinic Code', 'Office Role', 'Category', 'Action',
@@ -151,7 +249,7 @@ const ActivityLogs = () => {
       'Veterinarian', 'Record / Event Date', 'Start Time', 'End Time', 'Location', 'Status',
     ];
 
-    const rows = filteredLogs.map((log) => [
+    const rows = list.map((log) => [
       log.log_id,
       formatDate(log.created_at),
       formatTime(log.created_at),
@@ -161,8 +259,8 @@ const ActivityLogs = () => {
       log.organization,
       log.clinic_code,
       log.office_role,
-      log.category === 'event' ? 'Event' : 'Record',
-      log.action,
+      (CATEGORY_TAGS[log.category] || CATEGORY_TAGS.record).label,
+      log.details ? `${log.action} — ${log.details}` : log.action,
       log.item_name,
       log.pet_name,
       log.registration_number,
@@ -186,7 +284,9 @@ const ActivityLogs = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `activity-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    const today = todayPH();
+    const span = exportRange === 'today' ? today : exportRange === 'range' ? `${exportFrom}_to_${exportTo}` : `all-dates_${today}`;
+    link.download = `activity-logs_${span}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -290,6 +390,27 @@ const ActivityLogs = () => {
     .al-alert span { flex: 1; }
     .al-x { border: none; background: transparent; color: inherit; width: 26px; height: 26px; border-radius: 7px; opacity: 0.7; }
     .al-x:hover { opacity: 1; background: rgba(220,53,69,0.1); }
+    .al-modal .modal-content { border: none; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(16,24,40,0.2); }
+    .al-zoom { zoom: 0.75; }
+    @media (min-width: 1600px) { .al-zoom { zoom: 0.9; } }
+    @media (min-width: 1920px) { .al-zoom { zoom: 1; } }
+    @media (max-width: 768px) { .al-zoom { zoom: 1; } }
+    .al-mhead { display: flex; align-items: center; gap: 0.85rem; padding: 1.15rem 1.4rem; border-bottom: 1px solid #eef0f3; background: linear-gradient(180deg, rgba(255,193,7,0.08), #fff); }
+    .al-mhead .ic { width: 44px; height: 44px; border-radius: 12px; background: rgba(255,193,7,0.16); color: #b58900; display: flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }
+    .al-mtitle { font-size: 1.1rem; font-weight: 700; color: #1f2328; margin: 0; }
+    .al-mbody { padding: 1.2rem 1.4rem; }
+    .al-msec { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin: 0 0 0.5rem; display: flex; align-items: center; gap: 0.4rem; }
+    .al-msec i { color: #e0a800; }
+    .al-users { border: 1px solid #e5e7eb; border-radius: 12px; max-height: 260px; overflow-y: auto; }
+    .al-urow { display: flex; align-items: center; gap: 0.65rem; padding: 0.55rem 0.8rem; border-bottom: 1px solid #f3f4f6; cursor: pointer; margin: 0; }
+    .al-urow:last-child { border-bottom: none; }
+    .al-urow:hover { background: #fafbfc; }
+    .al-urow input { width: 16px; height: 16px; accent-color: #e0a800; flex-shrink: 0; cursor: pointer; }
+    .al-urow.all { background: #fafbfc; font-weight: 700; position: sticky; top: 0; z-index: 1; }
+    .al-ucount { margin-left: auto; font-size: 0.72rem; color: #6b7280; font-weight: 600; white-space: nowrap; }
+    .al-mfoot { display: flex; align-items: center; gap: 0.6rem; padding: 0.9rem 1.4rem; border-top: 1px solid #eef0f3; }
+    .al-preview { font-size: 0.84rem; color: #4b5563; margin-right: auto; }
+    .al-preview strong { color: #1f2328; }
     @media (prefers-reduced-motion: reduce) {
       .al-table tbody tr, .al-skel, .al-anim { animation: none !important; }
     }
@@ -325,7 +446,7 @@ const ActivityLogs = () => {
             ))}
           </div>
           <div className="al-seg" role="group" aria-label="Category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.category === v ? 'on' : ''} onClick={() => setFilter('category', v)} aria-pressed={filters.category === v}>{l}</button>
             ))}
           </div>
@@ -372,10 +493,11 @@ const ActivityLogs = () => {
             <>
               <span className="al-mini"><i style={{ background: '#e0a800' }} />{counts.records} record{counts.records !== 1 ? 's' : ''}</span>
               <span className="al-mini"><i style={{ background: '#0d6efd' }} />{counts.events} event{counts.events !== 1 ? 's' : ''}</span>
+              {counts.system > 0 && <span className="al-mini"><i style={{ background: '#6b7280' }} />{counts.system} system</span>}
             </>
           )}
           <div className="ms-auto d-flex gap-2">
-            <button type="button" className="al-btn primary" onClick={exportCSV} disabled={loading || filteredLogs.length === 0}>
+            <button type="button" className="al-btn primary" onClick={openExport} disabled={loading || logs.length === 0}>
               <i className="fas fa-file-export" />Export CSV
             </button>
           </div>
@@ -414,10 +536,14 @@ const ActivityLogs = () => {
               <tbody>
                 {pageLogs.map((log, i) => {
                   const isEvent = log.category === 'event';
-                  const meta = TYPE_META[getBaseType(log)] || TYPE_META.other;
+                  const isSystem = log.category === 'system';
+                  const meta = isSystem ? (TYPE_META[getBaseType(log)] || TYPE_META.system) : (TYPE_META[getBaseType(log)] || TYPE_META.other);
+                  const tag = CATEGORY_TAGS[log.category] || CATEGORY_TAGS.record;
                   const isClinic = log.performed_by_role === 'private_clinic';
                   const statusColor = STATUS_COLORS[log.status] || '#6b7280';
-                  const details = isEvent
+                  const details = isSystem || log.activity_type === 'walk_in'
+                    ? log.details
+                    : isEvent
                     ? log.location
                     : `${log.pet_name || ''} (${log.registration_number || 'No Reg. No.'})${log.owner_name ? ` · Owner: ${log.owner_name}` : ''}${log.veterinarian_name ? ` · Vet: ${log.veterinarian_name}` : ''}`;
 
@@ -453,13 +579,8 @@ const ActivityLogs = () => {
                           <div style={{ minWidth: 0 }}>
                             <div className="d-flex align-items-center gap-2" style={{ minWidth: 0 }}>
                               <span className="al-strong al-ellipsis" title={log.item_name}>{log.item_name}</span>
-                              <span
-                                className="al-tag"
-                                style={isEvent
-                                  ? { background: 'rgba(13,110,253,0.1)', color: '#0d6efd' }
-                                  : { background: 'rgba(255,193,7,0.16)', color: '#8a6700' }}
-                              >
-                                {isEvent ? 'Event' : 'Record'}
+                              <span className="al-tag" style={{ background: tag.bg, color: tag.fg }}>
+                                {tag.label}
                               </span>
                             </div>
                             <div className="al-muted al-ellipsis" title={`${log.action}${details ? ` · ${details}` : ''}`}>
@@ -469,7 +590,7 @@ const ActivityLogs = () => {
                         </div>
                       </td>
                       <td className="al-hide-sm al-hide-lt" style={{ whiteSpace: 'nowrap' }}>
-                        <div>{formatDate(log.activity_date)}</div>
+                        <div>{formatDate(log.activity_date) || <span className="al-muted">—</span>}</div>
                         {log.start_time && (
                           <div className="al-muted">{formatClock(log.start_time)} – {formatClock(log.end_time)}</div>
                         )}
@@ -515,6 +636,98 @@ const ActivityLogs = () => {
         </div>
       )}
       </div>
+
+      {/* Export modal */}
+      <Modal show={showExport} onHide={() => setShowExport(false)} centered dialogClassName="al-modal" className="al-zoom">
+        <div className="al-mhead">
+          <div className="ic"><i className="fas fa-file-export" /></div>
+          <div className="flex-grow-1" style={{ minWidth: 0 }}>
+            <h5 className="al-mtitle">Export activity logs</h5>
+            <div className="al-muted">Choose whose logs and which dates to include in the CSV file.</div>
+          </div>
+          <button type="button" className="al-x" style={{ color: '#6b7280' }} onClick={() => setShowExport(false)} aria-label="Close"><i className="fas fa-times" /></button>
+        </div>
+
+        <div className="al-mbody">
+          <p className="al-msec"><i className="fas fa-calendar-alt" />Date</p>
+          <div className="al-seg mb-2" role="group" aria-label="Date range">
+            {[['today', 'Today only'], ['range', 'From – To'], ['all', 'All dates']].map(([v, l]) => (
+              <button key={v} type="button" className={exportRange === v ? 'on' : ''} onClick={() => setExportRange(v)} aria-pressed={exportRange === v}>{l}</button>
+            ))}
+          </div>
+          {exportRange === 'range' && (
+            <div className="al-row mb-1">
+              <label className="al-date">
+                From
+                <input type="date" className="al-input" value={exportFrom} max={exportTo || todayPH()} onChange={(e) => setExportFrom(e.target.value)} />
+              </label>
+              <label className="al-date">
+                To
+                <input type="date" className="al-input" value={exportTo} min={exportFrom || undefined} max={todayPH()} onChange={(e) => setExportTo(e.target.value)} />
+              </label>
+            </div>
+          )}
+          {exportRange === 'range' && rangeInvalid && (
+            <div className="al-muted mb-1" style={{ color: '#dc3545' }}>Choose both dates, with the start date on or before the end date.</div>
+          )}
+
+          <p className="al-msec mt-3"><i className="fas fa-layer-group" />Category</p>
+          <div className="al-seg" role="group" aria-label="Export category">
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
+              <button key={v || 'all'} type="button" className={exportCategory === v ? 'on' : ''} onClick={() => setExportCategory(v)} aria-pressed={exportCategory === v}>{l}</button>
+            ))}
+          </div>
+
+          <p className="al-msec mt-3"><i className="fas fa-users" />Users <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>({exportUsers.length} of {people.length} selected)</span></p>
+          <div className="al-search mb-2">
+            <i className="fas fa-search" />
+            <input className="al-input" placeholder="Search a user or clinic..." value={userSearch} onChange={(e) => setUserSearch(e.target.value)} aria-label="Search users" />
+          </div>
+          <div className="al-users">
+            {shownPeople.length === 0 ? (
+              <div className="al-muted" style={{ padding: '0.9rem', textAlign: 'center' }}>No user matches your search.</div>
+            ) : (
+              <>
+                <label className="al-urow all">
+                  <input type="checkbox" checked={allShownChecked} onChange={toggleAllShown} />
+                  {userSearch ? 'Select all shown' : 'All users'}
+                </label>
+                {shownPeople.map((p) => {
+                  const isClinic = p.role === 'private_clinic';
+                  return (
+                    <label key={p.key} className="al-urow">
+                      <input type="checkbox" checked={exportUsers.includes(p.key)} onChange={() => toggleUser(p.key)} />
+                      <div className="al-avatar" style={isClinic ? { background: 'rgba(34,197,94,0.12)', color: '#15803d' } : { background: 'rgba(255,193,7,0.18)', color: '#8a6700' }}>
+                        {initialsOf(p.name)}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="al-strong al-ellipsis" style={{ fontSize: '0.84rem' }}>{p.name}</div>
+                        <div className="al-muted al-ellipsis">{p.org}</div>
+                      </div>
+                      <span className="al-ucount">{p.count} log{p.count !== 1 ? 's' : ''}</span>
+                    </label>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="al-mfoot">
+          <span className="al-preview">
+            {rangeInvalid ? 'Set the dates first' : <><strong>{exportLogs.length}</strong> log{exportLogs.length !== 1 ? 's' : ''} will be exported</>}
+          </span>
+          <button type="button" className="al-btn ghost" onClick={() => setShowExport(false)}>Cancel</button>
+          <button
+            type="button"
+            className="al-btn primary"
+            disabled={rangeInvalid || exportUsers.length === 0 || exportLogs.length === 0}
+            onClick={() => { exportCSV(exportLogs); setShowExport(false); }}
+          >
+            <i className="fas fa-download" />Export CSV
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 };

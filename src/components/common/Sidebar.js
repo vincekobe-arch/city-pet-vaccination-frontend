@@ -531,6 +531,7 @@ const streamRef = useRef(null);
           ]},
           { label: 'Community', icon: 'fa-users', to: '/admin/community', badge: pendingVerifCount },
           { label: 'Records', icon: 'fa-syringe', to: '/admin/vaccinations' },
+          { label: 'Walk-in Logs', icon: 'fa-door-open', to: '/admin/walk-in-logs' },
           { label: 'Events', icon: 'fa-calendar-alt', to: '/admin/schedules' },
           { label: 'Reports', icon: 'fa-flag', to: '/admin/reports', badge: pendingReportCount },
           { label: 'Inventory', icon: 'fa-boxes', to: '/admin/inventory', badge: expiredBatchCount },
@@ -549,6 +550,7 @@ const streamRef = useRef(null);
   return [
     { label: 'Dashboard', icon: 'fa-home', to: '/clinic/dashboard' },
     { label: 'Records', icon: 'fa-clipboard-list', to: '/clinic/records' },
+    { label: 'Walk-in Logs', icon: 'fa-door-open', to: '/clinic/walk-in-logs' },
     { label: 'Reports', icon: 'fa-flag', to: '/clinic/reports' },
     { label: 'Inventory', icon: 'fa-boxes', to: '/clinic/inventory', badge: expiredBatchCount },
   ];
