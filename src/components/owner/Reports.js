@@ -45,6 +45,22 @@ const PET_SPECIES = [
   { value: 'other', label: 'Other', icon: 'fa-paw' },
 ];
 const speciesMeta = (v) => PET_SPECIES.find(s => s.value === v) || PET_SPECIES[2];
+// Same breed lists as Register Pet
+const DOG_BREEDS = [
+  'Aspin (Asong Pinoy)', 'German Shepherd', 'Golden Retriever', 'Labrador Retriever',
+  'Bulldog', 'Poodle', 'Beagle', 'Rottweiler', 'Siberian Husky', 'Chihuahua',
+  'Dachshund', 'Boxer', 'Shih Tzu', 'Boston Terrier', 'Pomeranian',
+];
+const CAT_BREEDS = [
+  'Puspin (Pusang Pinoy)', 'Persian', 'Siamese', 'Maine Coon', 'British Shorthair',
+  'Ragdoll', 'Bengal', 'Russian Blue', 'Scottish Fold', 'Abyssinian',
+  'Sphynx', 'American Shorthair', 'Birman', 'Oriental Shorthair',
+];
+const breedOptions = (species) => (species === 'dog' ? DOG_BREEDS : species === 'cat' ? CAT_BREEDS : []);
+// "Rabbit" for other pets, "Dog" / "Cat" otherwise
+const petKind = (p) => (p.species === 'other' && p.species_other ? p.species_other : speciesMeta(p.species).label);
+// Breed to save from the form: dropdown value, or the typed breed for "Other"
+const formBreed = (f) => (f.species === 'other' || f.breed === 'Other' ? (f.breed_other || '').trim() : f.breed);
 const LOST_COLOR = '#6f42c1';
 // "09123456789" -> "0912 345 6789"
 const formatPhone = (p) => (/^09\d{9}$/.test(p || '') ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : (p || ''));
@@ -731,7 +747,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
   const [statusFilter, setStatusFilter] = useState('all');
 
   // Lost pet form (uses the same map, address, barangay, contact and description fields)
-  const EMPTY_LOST = { species: '', pet_name: '', breed: '', color: '', last_seen_date: '' };
+  const EMPTY_LOST = { species: '', species_other: '', pet_name: '', breed: '', breed_other: '', color: '', last_seen_date: '' };
   const [lostForm, setLostForm] = useState(EMPTY_LOST);
   const [lostPhoto, setLostPhoto] = useState(null);
   const [lostPhotoPreview, setLostPhotoPreview] = useState('');
@@ -1334,11 +1350,13 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
   // Returns the first problem with the lost pet form, or '' when it is complete
   const lostFormError = () => {
     if (!lostForm.species) return 'Please choose the type of pet.';
+    if (lostForm.species === 'other' && !lostForm.species_other.trim()) return 'Please specify what kind of pet it is.';
     if (!lostForm.pet_name.trim()) return "Please enter your pet's name.";
+    if (lostForm.species !== 'other' && lostForm.breed === 'Other' && !lostForm.breed_other.trim()) return 'Please specify the breed.';
     if (!lostForm.color.trim()) return "Please enter your pet's color.";
     if (!formLat || !formLng) return 'Please pin where your pet was last seen.';
-    if (!formData.barangay_id) return 'Please choose the barangay where your pet was last seen.';
-    if (!formData.address.trim()) return 'Please enter where your pet was last seen.';
+    if (!formData.barangay_id) return "We couldn't find the barangay of your pin. Please move the pin a little.";
+    if (!formData.address.trim()) return "We couldn't find the place of your pin. Please move the pin a little.";
     if (!lostForm.last_seen_date) return 'Please enter when your pet was last seen.';
     if (lostForm.last_seen_date > todayPH()) return 'The last seen date cannot be in the future.';
     if (!formData.phone_number.trim()) return 'Please enter a contact number.';
@@ -1357,7 +1375,8 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
       const fd = new FormData();
       fd.append('species', lostForm.species);
       fd.append('pet_name', lostForm.pet_name.trim());
-      fd.append('breed', lostForm.breed.trim());
+      fd.append('species_other', lostForm.species === 'other' ? lostForm.species_other.trim() : '');
+      fd.append('breed', formBreed(lostForm));
       fd.append('color', lostForm.color.trim());
       fd.append('last_seen_date', lostForm.last_seen_date);
       fd.append('last_seen_address', formData.address.trim());
@@ -1567,7 +1586,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
   };
   const visibleLost = lostPets
     .filter(p => (lostTab === 'mine' ? p.is_mine : p.status === lostTab))
-    .filter(p => !lostTerm || [p.pet_name, p.breed, p.color, p.barangay_name, p.last_seen_address, speciesMeta(p.species).label]
+    .filter(p => !lostTerm || [p.pet_name, p.breed, p.color, p.barangay_name, p.last_seen_address, petKind(p)]
       .join(' ').toLowerCase().includes(lostTerm));
   const isLostForm = formData.report_type === 'lost_pet';
 
@@ -1902,7 +1921,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                         <div className="lf-body">
                           <div className="lf-name" title={p.pet_name}>{p.pet_name}</div>
                           <div className="lf-meta">
-                            <i className={`fas ${sp.icon}`} />{sp.label}{p.breed ? ` · ${p.breed}` : ''} · {p.color}
+                            <i className={`fas ${sp.icon}`} />{petKind(p)}{p.breed ? ` · ${p.breed}` : ''} · {p.color}
                           </div>
                           <div className="rp-info">
                             <div className="row-i">
@@ -1950,7 +1969,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
             const sp = speciesMeta(p.species);
             const found = p.status === 'found';
             const info = [
-              { icon: sp.icon, label: 'Type of pet', value: sp.label },
+              { icon: sp.icon, label: 'Type of pet', value: petKind(p) },
               { icon: 'fa-dna', label: 'Breed', value: p.breed || 'Not given' },
               { icon: 'fa-palette', label: 'Color', value: p.color, wide: true },
               { icon: 'fa-calendar-day', label: 'Last seen on', value: formatDate(p.last_seen_date) },
@@ -2070,7 +2089,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                     <div className="cm-item-av" style={{ background: 'rgba(111,66,193,0.1)', color: LOST_COLOR }}><i className={`fas ${speciesMeta(p.species).icon}`} /></div>
                     <div style={{ minWidth: 0 }}>
                       <div className="cm-item-name">{p.pet_name}</div>
-                      <div className="cm-item-meta">{speciesMeta(p.species).label} · Last seen {formatShort(p.last_seen_date)}{p.barangay_name ? ` · ${p.barangay_name}` : ''}</div>
+                      <div className="cm-item-meta">{petKind(p)} · Last seen {formatShort(p.last_seen_date)}{p.barangay_name ? ` · ${p.barangay_name}` : ''}</div>
                     </div>
                   </div>
                 </Modal.Body>
@@ -2131,7 +2150,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                   {PET_SPECIES.map(s => (
                     <button key={s.value} type="button" disabled={submitLoading}
                       className={`rm-sp${lostForm.species === s.value ? ' on' : ''}`}
-                      onClick={() => { setLostForm(prev => ({ ...prev, species: s.value })); if (submitError) setSubmitError(''); }}
+                      onClick={() => { setLostForm(prev => ({ ...prev, species: s.value, breed: '', breed_other: '', species_other: s.value === 'other' ? prev.species_other : '' })); if (submitError) setSubmitError(''); }}
                       aria-pressed={lostForm.species === s.value}>
                       <i className={`fas ${s.icon}`} />{s.label}
                     </button>
@@ -2143,12 +2162,38 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                     <Form.Control className="rm-input" name="pet_name" value={lostForm.pet_name} onChange={handleLostChange}
                       maxLength={100} placeholder="e.g. Bantay" disabled={submitLoading} />
                   </Col>
-                  <Col md={6}>
-                    <Form.Label className="rm-label">Breed <span className="rm-optional">(optional)</span></Form.Label>
-                    <Form.Control className="rm-input" name="breed" value={lostForm.breed} onChange={handleLostChange}
-                      maxLength={100} placeholder="e.g. Aspin, Shih Tzu, Puspin" disabled={submitLoading} />
-                  </Col>
-                  <Col md={12}>
+                  {lostForm.species === 'other' ? (
+                    <>
+                      <Col md={6}>
+                        <Form.Label className="rm-label">Kind of pet <span className="rm-req">*</span></Form.Label>
+                        <Form.Control className="rm-input" name="species_other" value={lostForm.species_other} onChange={handleLostChange}
+                          maxLength={50} placeholder="e.g. Rabbit, Bird, Hamster" disabled={submitLoading} />
+                      </Col>
+                      <Col md={6}>
+                        <Form.Label className="rm-label">Breed <span className="rm-optional">(optional)</span></Form.Label>
+                        <Form.Control className="rm-input" name="breed_other" value={lostForm.breed_other} onChange={handleLostChange}
+                          maxLength={100} placeholder="e.g. Holland Lop, Lovebird" disabled={submitLoading} />
+                      </Col>
+                    </>
+                  ) : (
+                    <Col md={6}>
+                      <Form.Label className="rm-label">Breed <span className="rm-optional">(optional)</span></Form.Label>
+                      <Form.Select className="rm-input" name="breed" value={lostForm.breed}
+                        onChange={e => setLostForm(prev => ({ ...prev, breed: e.target.value, breed_other: '' }))}
+                        disabled={submitLoading || !lostForm.species}>
+                        <option value="">{lostForm.species ? 'Select breed' : 'Select type of pet first'}</option>
+                        {breedOptions(lostForm.species).map(b => <option key={b} value={b}>{b}</option>)}
+                        <option value="Mixed Breed">Mixed Breed</option>
+                        <option value="Unknown">Unknown</option>
+                        <option value="Other">Other</option>
+                      </Form.Select>
+                      {lostForm.breed === 'Other' && (
+                        <Form.Control className="rm-input mt-2" name="breed_other" value={lostForm.breed_other} onChange={handleLostChange}
+                          maxLength={100} placeholder="Please specify the breed" disabled={submitLoading} autoFocus />
+                      )}
+                    </Col>
+                  )}
+                  <Col md={lostForm.species === 'other' ? 6 : 12}>
                     <Form.Label className="rm-label">Color <span className="rm-req">*</span></Form.Label>
                     <Form.Control className="rm-input" name="color" value={lostForm.color} onChange={handleLostChange}
                       maxLength={100} placeholder="e.g. Brown with white chest" disabled={submitLoading} />
@@ -2179,7 +2224,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                   <div className="rm-pin ok">
                     <i className="fas fa-check-circle" />
                     <span>Location pinned <span className="rm-mono">{formLat.toFixed(5)}, {formLng.toFixed(5)}</span></span>
-                    <button type="button" onClick={() => { setFormLat(null); setFormLng(null); }} disabled={submitLoading}>
+                    <button type="button" onClick={() => { setFormLat(null); setFormLng(null); if (isLostForm) setFormData(prev => ({ ...prev, barangay_id: '', address: '' })); }} disabled={submitLoading}>
                       <i className="fas fa-times" />Clear
                     </button>
                   </div>
@@ -2190,6 +2235,17 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
               <Row className="g-3">
                 <Col md={6}>
                   <Form.Label className="rm-label">Barangay <span className="rm-req">*</span></Form.Label>
+                  {isLostForm ? (
+                    <>
+                      <div className={`rm-readonly${formData.barangay_id ? '' : ' empty'}`}>
+                        <i className="fas fa-lock" />
+                        {barangays.find(b => b.id === parseInt(formData.barangay_id))?.name || 'Pin the map to fill this in'}
+                      </div>
+                      <div className="rm-hint" style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.3rem' }}>
+                        <i className="fas fa-map-pin me-1" />Set by your pin. Move the pin to change it.
+                      </div>
+                    </>
+                  ) : (<>
                   <Form.Select
                     className="rm-input"
                     name="barangay_id"
@@ -2205,6 +2261,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                   <div className="rm-hint" style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.3rem' }}>
                     <i className="fas fa-magic me-1" />Filled in from your pin. Change it if it's wrong.
                   </div>
+                  </>)}
                 </Col>
                 <Col md={6}>
                   <Form.Label className="rm-label">Contact number <span className="rm-req">*</span></Form.Label>
@@ -2219,8 +2276,15 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                 </Col>
                 <Col md={isLostForm ? 8 : 12}>
                   <Form.Label className="rm-label">{isLostForm ? 'Last seen at' : 'Address'} <span className="rm-req">*</span></Form.Label>
-                  <Form.Control className="rm-input" type="text" name="address" value={formData.address}
-                    onChange={handleFormChange} placeholder={isLostForm ? 'Street, landmark or place…' : 'House no., street, purok / sitio…'} required disabled={submitLoading} />
+                  {isLostForm ? (
+                    <div className={`rm-readonly${formData.address ? '' : ' empty'}`} title={formData.address}>
+                      <i className="fas fa-lock" />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formData.address || 'Pin the map to fill this in'}</span>
+                    </div>
+                  ) : (
+                    <Form.Control className="rm-input" type="text" name="address" value={formData.address}
+                      onChange={handleFormChange} placeholder="House no., street, purok / sitio…" required disabled={submitLoading} />
+                  )}
                 </Col>
                 {isLostForm && (
                   <Col md={4}>
@@ -2512,8 +2576,8 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
           {isLostForm ? (() => {
             const sp = speciesMeta(lostForm.species);
             const rows = [
-              { icon: sp.icon, label: 'Type of pet', value: sp.label },
-              { icon: 'fa-dna', label: 'Breed', value: lostForm.breed.trim() || 'Not given' },
+              { icon: sp.icon, label: 'Type of pet', value: petKind(lostForm) },
+              { icon: 'fa-dna', label: 'Breed', value: formBreed(lostForm) || 'Not given' },
               { icon: 'fa-palette', label: 'Color', value: lostForm.color.trim() || '—', wide: true },
               { icon: 'fa-calendar-day', label: 'Last seen on', value: formatDate(lostForm.last_seen_date) },
               { icon: 'fa-map', label: 'Barangay', value: barangays.find(b => b.id === parseInt(formData.barangay_id))?.name || '—' },

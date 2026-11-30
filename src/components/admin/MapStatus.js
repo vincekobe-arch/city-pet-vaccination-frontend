@@ -170,6 +170,8 @@ const LOST_SPECIES = {
   other: { label: 'Other', icon: 'fa-paw' },
 };
 const lostSpecies = (v) => LOST_SPECIES[v] || LOST_SPECIES.other;
+// "Rabbit" for other pets, "Dog" / "Cat" otherwise
+const lostKind = (p) => (p.species === 'other' && p.species_other ? p.species_other : lostSpecies(p.species).label);
 // "09123456789" -> "0912 345 6789"
 const lostPhone = (p) => (/^09\d{9}$/.test(p || '') ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : (p || ''));
 const LOST_API_BASE = (window.location.hostname === 'localhost'
@@ -849,7 +851,6 @@ export default function MapStatus() {
 
 
   const lostPopupHtml = (p) => {
-    const sp = lostSpecies(p.species);
     const found = p.status === 'found';
     const color = found ? FOUND_COLOR : LOST_COLOR;
     const field = (label, value) => `<div><div style="font-size:0.7rem;color:#6b7280;">${label}</div><div style="font-size:0.82rem;color:#1f2328;font-weight:600;">${value}</div></div>`;
@@ -860,7 +861,7 @@ export default function MapStatus() {
           <div style="font-weight:700;font-size:0.95rem;color:#1f2328;padding-right:22px;">${esc(p.pet_name)}</div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;">
             <span style="font-size:0.68rem;font-weight:700;color:${found ? '#15803d' : '#6d28d9'};background:${color}1f;padding:1px 8px;border-radius:20px;">${found ? 'Found' : 'Missing pet'}</span>
-            <span style="font-size:0.74rem;color:#6b7280;">${esc(sp.label)}${p.breed ? ` · ${esc(p.breed)}` : ''} · ${esc(p.color)}</span>
+            <span style="font-size:0.74rem;color:#6b7280;">${esc(lostKind(p))}${p.breed ? ` · ${esc(p.breed)}` : ''} · ${esc(p.color)}</span>
           </div>
         </div>
         <div style="padding:0.75rem 0.95rem;">
@@ -1156,7 +1157,7 @@ export default function MapStatus() {
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: '0.85rem', fontWeight: 600, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.pet_name}</div>
                         <div style={{ fontSize: '0.75rem', color: t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {lostSpecies(p.species).label} · {p.barangay_name || 'Muntinlupa'} · {formatDate(p.last_seen_date)}
+                          {lostKind(p)} · {p.barangay_name || 'Muntinlupa'} · {formatDate(p.last_seen_date)}
                         </div>
                       </div>
                       <i className="fas fa-chevron-right chev" style={{ fontSize: '0.7rem', color: t.faint }} />

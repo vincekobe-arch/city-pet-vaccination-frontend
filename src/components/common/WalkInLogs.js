@@ -21,6 +21,10 @@ const REASONS = {
 };
 
 const ITEMS_PER_PAGE = 10;
+// Custom visit times must be within office hours
+const OPEN_TIME = '08:00';
+const CLOSE_TIME = '17:00';
+
 const EMPTY_FORM = { visitor_name: '', contact_number: '', reason: '', reason_details: '', now: true, visit_date: '', visit_time: '' };
 
 const addDays = (ymd, n) => {
@@ -51,6 +55,8 @@ const phoneLocal = (v) => {
 const WalkInLogs = () => {
   const user = getUser();
   const isClinic = user?.role === 'private_clinic';
+  // The City Vet office does not offer deworming, so admins don't get it as a reason
+  const reasonEntries = Object.entries(REASONS).filter(([k]) => isClinic || k !== 'deworming');
 
   const [today, setToday] = useState('');
   const [date, setDate] = useState('');          // '' = today (server decides)
@@ -71,6 +77,17 @@ const WalkInLogs = () => {
   const [saving, setSaving] = useState(false);
 
   const [toDelete, setToDelete] = useState(null);
+
+  // Export CSV
+  const [showExport, setShowExport] = useState(false);
+  const [exportAll, setExportAll] = useState([]);        // every log of this logbook
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportRange, setExportRange] = useState('today');   // today | range | all
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
+  const [exportReasons, setExportReasons] = useState([]);   // [] = all reasons
+  const [exportStaff, setExportStaff] = useState([]);       // [] = everyone (admins only)
   const [deleting, setDeleting] = useState(false);
 
   const viewDate = date || today;
@@ -153,6 +170,7 @@ const WalkInLogs = () => {
     if (!form.reason) return setFormError('Please choose the reason for the visit.');
     if (form.reason === 'other' && !form.reason_details.trim()) return setFormError('Please describe the reason for the visit.');
     if (!form.now && (!form.visit_date || !form.visit_time)) return setFormError('Please enter the date and time of the visit.');
+    if (!form.now && (form.visit_time < OPEN_TIME || form.visit_time > CLOSE_TIME)) return setFormError('The time of the visit must be between 8:00 AM and 5:00 PM.');
 
     const payload = {
       visitor_name: form.visitor_name.trim(),
@@ -199,8 +217,87 @@ const WalkInLogs = () => {
     }
   };
 
-  // ---------- render ----------
   const reasonMeta = (key) => REASONS[key] || REASONS.other;
+
+  // ---------- export CSV ----------
+  const openExport = async () => {
+    setShowExport(true);
+    setExportError('');
+    setExportRange('today');
+    setExportFrom(today ? addDays(today, -6) : '');
+    setExportTo(today);
+    setExportReasons([]);
+    setExportStaff([]);
+    setExportLoading(true);
+    try {
+      const res = await api.get('/walk-in-logs/export');
+      setExportAll(res.data.logs || []);
+      if (res.data.today) setToday(res.data.today);
+    } catch (e) {
+      setExportError(e.response?.data?.message || 'Failed to load the logs to export. Please try again.');
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
+  const staffList = useMemo(() => {
+    const m = new Map();
+    exportAll.forEach((l) => {
+      const k = String(l.recorded_by);
+      if (!m.has(k)) m.set(k, { id: k, name: l.recorded_by_name || 'Unknown', count: 0 });
+      m.get(k).count += 1;
+    });
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [exportAll]);
+
+  const exportRangeError = exportRange === 'range' && (!exportFrom || !exportTo)
+    ? 'Please choose both dates.'
+    : exportRange === 'range' && exportFrom > exportTo ? 'The start date must be on or before the end date.' : '';
+
+  const exportLogs = useMemo(() => exportAll.filter((l) => {
+    const day = (l.visited_at || '').slice(0, 10);
+    if (exportRange === 'today' && day !== today) return false;
+    if (exportRange === 'range' && (!exportFrom || !exportTo || day < exportFrom || day > exportTo)) return false;
+    if (exportReasons.length && !exportReasons.includes(l.reason)) return false;
+    if (exportStaff.length && !exportStaff.includes(String(l.recorded_by))) return false;
+    return true;
+  }), [exportAll, exportRange, exportFrom, exportTo, exportReasons, exportStaff, today]);
+
+  const toggleIn = (list, setList, v) => setList(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+  const downloadCSV = () => {
+    if (!exportLogs.length || exportRangeError) return;
+    const header = ['Date', 'Time', 'Visitor Name', 'Mobile Number', 'Reason', 'Details', 'Recorded By', 'Logged At'];
+    const rows = exportLogs.map((l) => [
+      (l.visited_at || '').slice(0, 10),
+      fmtTime(l.visited_at),
+      l.visitor_name,
+      l.contact_number ? `+63${l.contact_number}` : '',
+      reasonMeta(l.reason).label,
+      l.reason_details || '',
+      l.recorded_by_name || '',
+      l.created_at || '',
+    ]);
+    const esc = (v) => {
+      const t = v === null || v === undefined ? '' : String(v);
+      return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const csv = '\ufeff' + [header, ...rows].map((r) => r.map(esc).join(',')).join('\r\n');
+    const span = exportRange === 'today' ? today : exportRange === 'range' ? `${exportFrom}_to_${exportTo}` : 'all-dates';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `walk-in-logs_${isClinic ? 'clinic' : 'city-vet'}_${span}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setShowExport(false);
+    setToast(`${exportLogs.length} walk-in ${exportLogs.length === 1 ? 'log' : 'logs'} exported.`);
+  };
+
+  // ---------- render ----------
 
   return (
     <>
@@ -274,9 +371,14 @@ const WalkInLogs = () => {
                 </button>
               )}
             </div>
-            <button type="button" className="rm-btn primary mobile-add-btn" onClick={openAdd} disabled={!today}>
-              <i className="fas fa-plus" /><span>Log walk-in</span>
-            </button>
+            <div className="d-flex align-items-center gap-2">
+              <button type="button" className="rm-btn ghost wl-export-btn" onClick={openExport} disabled={!today}>
+                <i className="fas fa-file-csv" /><span>Export CSV</span>
+              </button>
+              <button type="button" className="rm-btn primary mobile-add-btn" onClick={openAdd} disabled={!today}>
+                <i className="fas fa-plus" /><span>Log walk-in</span>
+              </button>
+            </div>
           </div>
 
           <div className="wl-day">
@@ -305,7 +407,7 @@ const WalkInLogs = () => {
               <i className="fas fa-tag" />
               <select className="rm-input" value={reasonFilter} onChange={(e) => setReasonFilter(e.target.value)} aria-label="Reason">
                 <option value="all">All reasons</option>
-                {Object.entries(REASONS).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
+                {reasonEntries.map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
               </select>
             </div>
           </div>
@@ -478,7 +580,7 @@ const WalkInLogs = () => {
             <div className="rx-section">
               <div className="rx-section-title"><i className="fas fa-tag" />Reason for visit</div>
               <div className="wl-reasons">
-                {Object.entries(REASONS).map(([k, r]) => (
+                {reasonEntries.map(([k, r]) => (
                   <button key={k} type="button" className={`wl-reason${form.reason === k ? ' on' : ''}`} style={{ '--c': r.color }}
                     onClick={() => setField('reason', k)} disabled={saving} aria-pressed={form.reason === k}>
                     <i className={`fas ${r.icon}`} /><span>{r.label}</span>
@@ -520,7 +622,12 @@ const WalkInLogs = () => {
                   </Col>
                   <Col sm={6}>
                     <Form.Label>Time <span className="text-danger">*</span></Form.Label>
-                    <Form.Control type="time" value={form.visit_time} onChange={(e) => setField('visit_time', e.target.value)} disabled={saving} />
+                    <Form.Control type="time" value={form.visit_time} min={OPEN_TIME} max={CLOSE_TIME} step={60}
+                      isInvalid={!!form.visit_time && (form.visit_time < OPEN_TIME || form.visit_time > CLOSE_TIME)}
+                      onChange={(e) => setField('visit_time', e.target.value)} disabled={saving} />
+                    <Form.Text className={form.visit_time && (form.visit_time < OPEN_TIME || form.visit_time > CLOSE_TIME) ? 'text-danger' : 'text-muted'}>
+                      <i className="fas fa-clock me-1" />Office hours only: 8:00 AM to 5:00 PM
+                    </Form.Text>
                   </Col>
                 </Row>
               )}
@@ -533,6 +640,100 @@ const WalkInLogs = () => {
             </button>
           </Modal.Footer>
         </Form>
+      </Modal>
+
+      {/* Export CSV */}
+      <Modal show={showExport} onHide={() => setShowExport(false)} dialogClassName="rx-modal" className="rx-zoom-modal" centered scrollable>
+        <Modal.Header closeButton className="rx-head" style={{ '--c': '#198754' }}>
+          <div className="rx-head-main">
+            <div className="rx-head-ic"><i className="fas fa-file-csv" /></div>
+            <div style={{ minWidth: 0 }}>
+              <div className="rx-kicker">Export</div>
+              <Modal.Title as="h5" className="rx-title">Export walk-in logs</Modal.Title>
+              <div className="rx-head-sub">Choose what to include, then download a CSV file you can open in Excel.</div>
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="rx-body">
+          {exportError && <div className="rx-alert danger"><i className="fas fa-exclamation-triangle" /><span>{exportError}</span></div>}
+
+          <div className="rx-section">
+            <div className="rx-section-title"><i className="fas fa-calendar-alt" />Date</div>
+            <div className="wl-seg" role="group" aria-label="Date range">
+              {[['today', 'Today only'], ['range', 'Date range'], ['all', 'All dates']].map(([v, l]) => (
+                <button key={v} type="button" className={exportRange === v ? 'on' : ''} onClick={() => setExportRange(v)} aria-pressed={exportRange === v}>{l}</button>
+              ))}
+            </div>
+            {exportRange === 'range' && (
+              <Row className="g-3 mt-1">
+                <Col sm={6}>
+                  <Form.Label>From</Form.Label>
+                  <Form.Control type="date" value={exportFrom} max={exportTo || today || undefined} onChange={(e) => setExportFrom(e.target.value)} />
+                </Col>
+                <Col sm={6}>
+                  <Form.Label>To</Form.Label>
+                  <Form.Control type="date" value={exportTo} min={exportFrom || undefined} max={today || undefined} onChange={(e) => setExportTo(e.target.value)} />
+                </Col>
+              </Row>
+            )}
+            {exportRangeError && <div className="wl-err"><i className="fas fa-times-circle" />{exportRangeError}</div>}
+          </div>
+
+          <div className="rx-section">
+            <div className="rx-section-title">
+              <i className="fas fa-tag" />Reasons
+              <span className="wl-opt">{exportReasons.length ? `${exportReasons.length} selected` : 'all reasons'}</span>
+              {exportReasons.length > 0 && <button type="button" className="wl-link" onClick={() => setExportReasons([])}>Clear</button>}
+            </div>
+            <div className="wl-reasons">
+              {reasonEntries.map(([k, r]) => (
+                <button key={k} type="button" className={`wl-reason${exportReasons.includes(k) ? ' on' : ''}`} style={{ '--c': r.color }}
+                  onClick={() => toggleIn(exportReasons, setExportReasons, k)} aria-pressed={exportReasons.includes(k)}>
+                  <i className={`fas ${exportReasons.includes(k) ? 'fa-check-square' : r.icon}`} /><span>{r.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {!isClinic && (
+            <div className="rx-section">
+              <div className="rx-section-title">
+                <i className="fas fa-user-shield" />Recorded by
+                <span className="wl-opt">{exportStaff.length ? `${exportStaff.length} selected` : 'everyone'}</span>
+                {exportStaff.length > 0 && <button type="button" className="wl-link" onClick={() => setExportStaff([])}>Clear</button>}
+              </div>
+              {exportLoading ? (
+                <div className="skeleton" style={{ height: 38 }} />
+              ) : staffList.length === 0 ? (
+                <div className="wl-muted">No logs recorded yet.</div>
+              ) : (
+                <div className="wl-staff">
+                  {staffList.map((u) => (
+                    <label key={u.id} className={`wl-staff-row${exportStaff.includes(u.id) ? ' on' : ''}`}>
+                      <input type="checkbox" checked={exportStaff.includes(u.id)} onChange={() => toggleIn(exportStaff, setExportStaff, u.id)} />
+                      <span className="n">{u.name}</span>
+                      <span className="c">{u.count} {u.count === 1 ? 'log' : 'logs'}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="wl-summary">
+            <i className="fas fa-list-ul" />
+            {exportLoading ? 'Counting logs…' : (
+              <span><strong>{exportLogs.length}</strong> walk-in {exportLogs.length === 1 ? 'log' : 'logs'} will be exported.</span>
+            )}
+          </div>
+        </Modal.Body>
+        <Modal.Footer className="rx-foot">
+          <button type="button" className="rx-btn ghost" onClick={() => setShowExport(false)}>Cancel</button>
+          <button type="button" className="rx-btn solid" style={{ '--c': '#198754' }} onClick={downloadCSV}
+            disabled={exportLoading || !!exportError || !!exportRangeError || exportLogs.length === 0}>
+            <i className="fas fa-download" />Download CSV
+          </button>
+        </Modal.Footer>
       </Modal>
 
       {/* Delete confirmation */}
@@ -575,6 +776,20 @@ const walkInStyles = `
   .wl-reason:hover:not(:disabled) { border-color: color-mix(in srgb, var(--c) 50%, #e5e7eb); }
   .wl-reason.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, #fff); color: #1f2328; }
   @media (max-width: 576px) { .wl-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .wl-seg { display: inline-flex; padding: 4px; border-radius: 12px; background: #f3f4f6; gap: 0.2rem; max-width: 100%; overflow-x: auto; }
+  .wl-seg button { border: none; background: transparent; padding: 0.45rem 0.95rem; border-radius: 9px; font-size: 0.85rem; font-weight: 600; color: #5b6270; white-space: nowrap; }
+  .wl-seg button.on { background: #fff; color: #1f2328; box-shadow: 0 1px 3px rgba(16,24,40,0.12); }
+  .wl-err { margin-top: 0.5rem; font-size: 0.8rem; color: #dc3545; display: flex; align-items: center; gap: 0.35rem; }
+  .wl-link { margin-left: auto; border: none; background: none; padding: 0; color: #0d6efd; font-size: 0.75rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
+  .wl-muted { font-size: 0.85rem; color: #9ca3af; }
+  .wl-staff { display: flex; flex-direction: column; gap: 0.4rem; max-height: 210px; overflow-y: auto; }
+  .wl-staff-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.75rem; border: 1.5px solid #e5e7eb; border-radius: 10px; cursor: pointer; margin: 0; font-size: 0.86rem; }
+  .wl-staff-row.on { border-color: #198754; background: rgba(25,135,84,0.06); }
+  .wl-staff-row input { width: 16px; height: 16px; accent-color: #198754; cursor: pointer; }
+  .wl-staff-row .n { flex: 1; font-weight: 600; color: #1f2328; }
+  .wl-staff-row .c { font-size: 0.76rem; color: #6b7280; }
+  .wl-summary { display: flex; align-items: center; gap: 0.55rem; padding: 0.75rem 0.9rem; border-radius: 12px; background: rgba(25,135,84,0.07); border: 1px solid rgba(25,135,84,0.2); color: #146c43; font-size: 0.88rem; }
+  @media (max-width: 576px) { .wl-export-btn span { display: none; } }
 `;
 
 const baseStyles = `

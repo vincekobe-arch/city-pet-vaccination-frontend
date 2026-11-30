@@ -26,6 +26,22 @@ const PET_SPECIES = [
   { value: 'other', label: 'Other', icon: 'fa-paw' },
 ];
 const speciesMeta = (v) => PET_SPECIES.find(s => s.value === v) || PET_SPECIES[2];
+// Same breed lists as Register Pet
+const DOG_BREEDS = [
+  'Aspin (Asong Pinoy)', 'German Shepherd', 'Golden Retriever', 'Labrador Retriever',
+  'Bulldog', 'Poodle', 'Beagle', 'Rottweiler', 'Siberian Husky', 'Chihuahua',
+  'Dachshund', 'Boxer', 'Shih Tzu', 'Boston Terrier', 'Pomeranian',
+];
+const CAT_BREEDS = [
+  'Puspin (Pusang Pinoy)', 'Persian', 'Siamese', 'Maine Coon', 'British Shorthair',
+  'Ragdoll', 'Bengal', 'Russian Blue', 'Scottish Fold', 'Abyssinian',
+  'Sphynx', 'American Shorthair', 'Birman', 'Oriental Shorthair',
+];
+const breedOptions = (species) => (species === 'dog' ? DOG_BREEDS : species === 'cat' ? CAT_BREEDS : []);
+// "Rabbit" for other pets, "Dog" / "Cat" otherwise
+const petKind = (p) => (p.species === 'other' && p.species_other ? p.species_other : speciesMeta(p.species).label);
+// Breed to save from the form: dropdown value, or the typed breed for "Other"
+const formBreed = (f) => (f.species === 'other' || f.breed === 'Other' ? (f.breed_other || '').trim() : f.breed);
 const LOST_COLOR = '#6f42c1';
 const LOST_STATUS = {
   lost:  { label: 'Still lost', color: '#dc3545', icon: 'fa-search' },
@@ -33,7 +49,7 @@ const LOST_STATUS = {
 };
 // "09123456789" -> "0912 345 6789"
 const formatPhone = (p) => (/^09\d{9}$/.test(p || '') ? `${p.slice(0, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : (p || ''));
-const EMPTY_LOST_FORM = { owner_name: '', contact_number: '', species: '', pet_name: '', breed: '', color: '', last_seen_date: '', barangay_id: '', address: '', description: '' };
+const EMPTY_LOST_FORM = { owner_name: '', contact_number: '', species: '', species_other: '', pet_name: '', breed: '', breed_other: '', color: '', last_seen_date: '', barangay_id: '', address: '', description: '' };
 // ─── Status config ────────────────────────────────────────────
 const STATUS_CONFIG = {
   pending:          { label: 'Pending',          color: '#ffffff', bg: '#ffc107', border: '#e0a800' },
@@ -1335,11 +1351,13 @@ const location = useLocation();
       !f.owner_name.trim() ? "Please enter the owner's name." :
       !/^09\d{9}$/.test(f.contact_number) ? 'Contact number must be 11 digits starting with 09.' :
       !f.species ? 'Please choose the type of pet.' :
+      f.species === 'other' && !f.species_other.trim() ? 'Please specify what kind of pet it is.' :
       !f.pet_name.trim() ? "Please enter the pet's name." :
+      f.species !== 'other' && f.breed === 'Other' && !f.breed_other.trim() ? 'Please specify the breed.' :
       !f.color.trim() ? "Please enter the pet's color." :
       !lostLat || !lostLng ? 'Please pin where the pet was last seen.' :
-      !f.barangay_id ? 'Please choose the barangay where the pet was last seen.' :
-      !f.address.trim() ? 'Please enter where the pet was last seen.' :
+      !f.barangay_id ? "The barangay of the pin wasn't found. Please move the pin a little." :
+      !f.address.trim() ? "The place of the pin wasn't found. Please move the pin a little." :
       !f.last_seen_date ? 'Please enter when the pet was last seen.' :
       f.last_seen_date > todayPH() ? 'The last seen date cannot be in the future.' :
       !f.description.trim() ? 'Please add a short description of the pet.' :
@@ -1352,7 +1370,8 @@ const location = useLocation();
       fd.append('contact_number', f.contact_number);
       fd.append('species', f.species);
       fd.append('pet_name', f.pet_name.trim());
-      fd.append('breed', f.breed.trim());
+      fd.append('species_other', f.species === 'other' ? f.species_other.trim() : '');
+      fd.append('breed', formBreed(f));
       fd.append('color', f.color.trim());
       fd.append('last_seen_date', f.last_seen_date);
       fd.append('last_seen_address', f.address.trim());
@@ -1530,7 +1549,7 @@ const matchArchive = true;
   const lostFiltered = lostPets.filter(p =>
     (lostTab === 'all' || p.status === lostTab) &&
     (lostBrgy === 'all' || String(p.barangay_id) === lostBrgy) &&
-    (!lostTerm || [p.pet_name, p.breed, p.color, p.owner_full_name, p.contact_number, p.last_seen_address, speciesMeta(p.species).label]
+    (!lostTerm || [p.pet_name, p.breed, p.color, p.owner_full_name, p.contact_number, p.last_seen_address, petKind(p)]
       .join(' ').toLowerCase().includes(lostTerm)));
   const lostPerPage = 8;
   const lostPageCount = Math.max(1, Math.ceil(lostFiltered.length / lostPerPage));
@@ -1905,7 +1924,7 @@ const matchArchive = true;
                               </div>
                               <div style={{ minWidth: 0 }}>
                                 <div className="ra-strong ra-ellipsis" title={p.pet_name}>{p.pet_name}</div>
-                                <div className="ra-muted ra-ellipsis">{sp.label}{p.breed ? ` · ${p.breed}` : ''} · {p.color}</div>
+                                <div className="ra-muted ra-ellipsis">{petKind(p)}{p.breed ? ` · ${p.breed}` : ''} · {p.color}</div>
                               </div>
                             </div>
                           </td>
@@ -1993,7 +2012,7 @@ const matchArchive = true;
             const info = [
               { icon: 'fa-user', label: 'Owner', value: p.owner_full_name || 'N/A' },
               { icon: 'fa-phone-alt', label: 'Contact no.', value: formatPhone(p.contact_number) || 'N/A' },
-              { icon: sp.icon, label: 'Type of pet', value: sp.label },
+              { icon: sp.icon, label: 'Type of pet', value: petKind(p) },
               { icon: 'fa-dna', label: 'Breed', value: p.breed || 'Not given' },
               { icon: 'fa-palette', label: 'Color', value: p.color, wide: true },
               { icon: 'fa-calendar-day', label: 'Last seen on', value: formatDate(p.last_seen_date) },
@@ -2103,7 +2122,7 @@ const matchArchive = true;
                     <div className="mm-item-av"><i className={`fas ${sp.icon}`} /></div>
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div className="mm-item-name">{pet.pet_name}</div>
-                      <div className="mm-item-meta">{sp.label} · {pet.owner_full_name || 'Owner'} · {pet.barangay_name || '—'}</div>
+                      <div className="mm-item-meta">{petKind(pet)} · {pet.owner_full_name || 'Owner'} · {pet.barangay_name || '—'}</div>
                     </div>
                   </div>
                 </Modal.Body>
@@ -2458,7 +2477,7 @@ const matchArchive = true;
             <div className="mm-species mb-3">
               {PET_SPECIES.map(s => (
                 <button key={s.value} type="button" disabled={lostSaving} className={`mm-sp${lostForm.species === s.value ? ' on' : ''}`}
-                  onClick={() => setLostField('species', s.value)} aria-pressed={lostForm.species === s.value}>
+                  onClick={() => { setLostForm(f => ({ ...f, species: s.value, breed: '', breed_other: '', species_other: s.value === 'other' ? f.species_other : '' })); if (lostFormError) setLostFormError(''); }} aria-pressed={lostForm.species === s.value}>
                   <i className={`fas ${s.icon}`} />{s.label}
                 </button>
               ))}
@@ -2469,12 +2488,37 @@ const matchArchive = true;
                 <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Bantay" value={lostForm.pet_name} disabled={lostSaving}
                   onChange={e => setLostField('pet_name', e.target.value)} />
               </Col>
-              <Col md={6}>
-                <Form.Label className="mm-label">Breed <span className="mm-opt">optional</span></Form.Label>
-                <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Aspin, Shih Tzu, Puspin" value={lostForm.breed} disabled={lostSaving}
-                  onChange={e => setLostField('breed', e.target.value)} />
-              </Col>
-              <Col md={12}>
+              {lostForm.species === 'other' ? (
+                <>
+                  <Col md={6}>
+                    <Form.Label className="mm-label">Kind of pet <span className="mm-req">*</span></Form.Label>
+                    <Form.Control className="mm-input" maxLength={50} placeholder="e.g. Rabbit, Bird, Hamster" value={lostForm.species_other} disabled={lostSaving}
+                      onChange={e => setLostField('species_other', e.target.value)} />
+                  </Col>
+                  <Col md={6}>
+                    <Form.Label className="mm-label">Breed <span className="mm-opt">optional</span></Form.Label>
+                    <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Holland Lop, Lovebird" value={lostForm.breed_other} disabled={lostSaving}
+                      onChange={e => setLostField('breed_other', e.target.value)} />
+                  </Col>
+                </>
+              ) : (
+                <Col md={6}>
+                  <Form.Label className="mm-label">Breed <span className="mm-opt">optional</span></Form.Label>
+                  <Form.Select className="mm-input" value={lostForm.breed} disabled={lostSaving || !lostForm.species}
+                    onChange={e => setLostForm(f => ({ ...f, breed: e.target.value, breed_other: '' }))}>
+                    <option value="">{lostForm.species ? 'Select breed' : 'Select type of pet first'}</option>
+                    {breedOptions(lostForm.species).map(b => <option key={b} value={b}>{b}</option>)}
+                    <option value="Mixed Breed">Mixed Breed</option>
+                    <option value="Unknown">Unknown</option>
+                    <option value="Other">Other</option>
+                  </Form.Select>
+                  {lostForm.breed === 'Other' && (
+                    <Form.Control className="mm-input mt-2" maxLength={100} placeholder="Please specify the breed" value={lostForm.breed_other} disabled={lostSaving}
+                      onChange={e => setLostField('breed_other', e.target.value)} autoFocus />
+                  )}
+                </Col>
+              )}
+              <Col md={lostForm.species === 'other' ? 6 : 12}>
                 <Form.Label className="mm-label">Color <span className="mm-req">*</span></Form.Label>
                 <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Brown with white chest" value={lostForm.color} disabled={lostSaving}
                   onChange={e => setLostField('color', e.target.value)} />
@@ -2500,7 +2544,7 @@ const matchArchive = true;
               <div className="mm-pin ok">
                 <i className="fas fa-check-circle" />
                 <span>Location pinned <span className="mm-mono">{lostLat.toFixed(5)}, {lostLng.toFixed(5)}</span></span>
-                <button type="button" disabled={lostSaving} onClick={() => { setLostLat(null); setLostLng(null); }}><i className="fas fa-times" />Clear</button>
+                <button type="button" disabled={lostSaving} onClick={() => { setLostLat(null); setLostLng(null); setLostForm(f => ({ ...f, barangay_id: '', address: '' })); }}><i className="fas fa-times" />Clear</button>
               </div>
             ) : (
               <div className="mm-pin"><i className="fas fa-hand-pointer" />Click inside Muntinlupa City to drop a pin. The barangay and place fill in automatically.</div>
@@ -2508,10 +2552,11 @@ const matchArchive = true;
             <Row className="g-3 mt-1">
               <Col md={6}>
                 <Form.Label className="mm-label">Barangay <span className="mm-req">*</span></Form.Label>
-                <Form.Select className="mm-input" value={lostForm.barangay_id} disabled={lostSaving} onChange={e => setLostField('barangay_id', e.target.value)}>
-                  <option value="">Pin the map or choose…</option>
-                  {[...barangays].sort((a, b) => a.name.localeCompare(b.name)).map(b => <option key={b.id} value={String(b.id)}>{b.name}</option>)}
-                </Form.Select>
+                <div className={`mm-readonly${lostForm.barangay_id ? '' : ' empty'}`}>
+                  <i className="fas fa-lock" />
+                  {barangays.find(b => b.id === parseInt(lostForm.barangay_id))?.name || 'Pin the map to fill this in'}
+                </div>
+                <div className="mm-hint"><i className="fas fa-map-pin" />Set by the pin. Move the pin to change it.</div>
               </Col>
               <Col md={6}>
                 <Form.Label className="mm-label">Date last seen <span className="mm-req">*</span></Form.Label>
@@ -2520,8 +2565,10 @@ const matchArchive = true;
               </Col>
               <Col md={12}>
                 <Form.Label className="mm-label">Last seen at <span className="mm-req">*</span></Form.Label>
-                <Form.Control className="mm-input" placeholder="Street, landmark or place…" value={lostForm.address} disabled={lostSaving}
-                  onChange={e => setLostField('address', e.target.value)} />
+                <div className={`mm-readonly${lostForm.address ? '' : ' empty'}`} title={lostForm.address}>
+                  <i className="fas fa-lock" />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lostForm.address || 'Pin the map to fill this in'}</span>
+                </div>
               </Col>
             </Row>
           </div>
