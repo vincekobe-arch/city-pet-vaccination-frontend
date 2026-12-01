@@ -14,6 +14,7 @@ const EditProfile = ({ darkMode }) => {
     middle_name: user?.middle_name || '',
     last_name: user?.last_name || '',
     phone: user?.phone || '',
+    secondary_email: user?.secondary_email || '',
     current_password: '',
     new_password: '',
     confirm_password: '',
@@ -27,6 +28,9 @@ const EditProfile = ({ darkMode }) => {
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [fieldErrors, setFieldErrors] = useState({});
   const [showPasswords, setShowPasswords] = useState({ current: false, new: false, confirm: false });
+
+  const [secondaryEmailChecking, setSecondaryEmailChecking] = useState(false);
+  const [secondaryEmailOk, setSecondaryEmailOk] = useState(false);
 
   const isClinic = user?.role === 'private_clinic';
   const isAdmin = user?.role === 'barangay_official';
@@ -99,6 +103,36 @@ const EditProfile = ({ darkMode }) => {
       setFieldErrors(prev => ({ ...prev, phone: value && !/^09\d{9}$/.test(value) ? 'Phone must be 11 digits starting with 09' : '' }));
     }
 
+    if (name === 'secondary_email') {
+      setSecondaryEmailOk(false);
+      const val = value.toLowerCase().trim();
+      if (!val) { setFieldErrors(prev => ({ ...prev, secondary_email: '' })); return; }
+      if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(val)) {
+        setFieldErrors(prev => ({ ...prev, secondary_email: 'Invalid email format' })); return;
+      }
+      if (!val.split('@')[1]?.endsWith('.com')) {
+        setFieldErrors(prev => ({ ...prev, secondary_email: 'Email domain must end with .com' })); return;
+      }
+      if (val === (user?.email || '').toLowerCase()) {
+        setFieldErrors(prev => ({ ...prev, secondary_email: 'Must be different from your primary email' })); return;
+      }
+      setFieldErrors(prev => ({ ...prev, secondary_email: '' }));
+      setSecondaryEmailChecking(true);
+      clearTimeout(window._secEmailTimer);
+      window._secEmailTimer = setTimeout(async () => {
+        try {
+          const res = await api.post('/auth/check-secondary-email', { email: val, user_id: user?.id });
+          if (res.data.exists) {
+            setFieldErrors(prev => ({ ...prev, secondary_email: 'This email is already in use' }));
+            setSecondaryEmailOk(false);
+          } else {
+            setSecondaryEmailOk(true);
+          }
+        } catch { setSecondaryEmailOk(true); }
+        finally { setSecondaryEmailChecking(false); }
+      }, 500);
+    }
+
     if (['first_name', 'middle_name', 'last_name'].includes(name)) {
       if (value && !/^[a-zA-Z.\s-]*$/.test(value)) {
         setFieldErrors(prev => ({ ...prev, [name]: 'Only letters, dots, spaces, and hyphens allowed' }));
@@ -164,10 +198,11 @@ const EditProfile = ({ darkMode }) => {
     try {
       const payload = {};
       if (canEditProfile) {
-        payload.first_name  = formData.first_name;
-        payload.middle_name = formData.middle_name;
-        payload.last_name   = formData.last_name;
-        payload.phone       = formData.phone;
+        payload.first_name     = formData.first_name;
+        payload.middle_name    = formData.middle_name;
+        payload.last_name      = formData.last_name;
+        payload.phone          = formData.phone;
+        payload.secondary_email = formData.secondary_email.trim().toLowerCase() || null;
       }
       if (changingPassword) {
         payload.current_password = formData.current_password;
@@ -191,6 +226,7 @@ const EditProfile = ({ darkMode }) => {
             middle_name: formData.middle_name.trim(),
             last_name: formData.last_name.trim(),
             phone: formData.phone,
+            secondary_email: formData.secondary_email.trim().toLowerCase() || null,
           });
         }
       }
@@ -512,15 +548,56 @@ const EditProfile = ({ darkMode }) => {
                   </Col>
                 </Row>
 
-                <div style={{ maxWidth: 340 }}>
-                  <label className="ep-label" htmlFor="ep-phone">Phone number</label>
-                  <input id="ep-phone" className={fieldClass('phone', phoneValid && !profileFieldsDisabled ? ' ok' : '')} type="tel" name="phone" value={formData.phone}
-                    onChange={handleChange} placeholder="09123456789" disabled={loading || profileFieldsDisabled} maxLength={11} inputMode="numeric"
-                    onKeyDown={(e) => { if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); }} />
-                  {fieldErrors.phone
-                    ? <FieldError msg={fieldErrors.phone} />
-                    : canEditProfile && <div className="ep-field-msg">11 digits, starting with 09</div>}
-                </div>
+                <Row className="g-3 mb-0">
+                  <Col xs={12} md={6}>
+                    <label className="ep-label" htmlFor="ep-phone">Phone number</label>
+                    <input id="ep-phone" className={fieldClass('phone', phoneValid && !profileFieldsDisabled ? ' ok' : '')} type="tel" name="phone" value={formData.phone}
+                      onChange={handleChange} placeholder="09123456789" disabled={loading || profileFieldsDisabled} maxLength={11} inputMode="numeric"
+                      onKeyDown={(e) => { if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); }} />
+                    {fieldErrors.phone
+                      ? <FieldError msg={fieldErrors.phone} />
+                      : canEditProfile && <div className="ep-field-msg">11 digits, starting with 09</div>}
+                  </Col>
+                  {isOwner && (
+                    <Col xs={12} md={6}>
+                      <label className="ep-label" htmlFor="ep-secondary-email">
+                        Backup email<span className="opt">(optional)</span>
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          id="ep-secondary-email"
+                          className={fieldClass('secondary_email',
+                            formData.secondary_email && !fieldErrors.secondary_email && secondaryEmailOk ? ' ok' : ''
+                          )}
+                          type="email"
+                          name="secondary_email"
+                          value={formData.secondary_email}
+                          onChange={handleChange}
+                          placeholder="backup@gmail.com"
+                          disabled={loading}
+                          maxLength={150}
+                        />
+                        {secondaryEmailChecking && (
+                          <span style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#e0a800', fontSize: '0.8rem' }}>
+                            <i className="fas fa-circle-notch fa-spin" />
+                          </span>
+                        )}
+                        {!secondaryEmailChecking && formData.secondary_email && (
+                          <span style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.85rem' }}>
+                            {secondaryEmailOk
+                              ? <i className="fas fa-check-circle" style={{ color: '#198754' }} />
+                              : fieldErrors.secondary_email ? <i className="fas fa-times-circle" style={{ color: '#dc3545' }} /> : null}
+                          </span>
+                        )}
+                      </div>
+                      {fieldErrors.secondary_email
+                        ? <FieldError msg={fieldErrors.secondary_email} />
+                        : secondaryEmailOk
+                          ? <div className="ep-field-msg ok"><i className="fas fa-check-circle" />Looks good!</div>
+                          : <div className="ep-field-msg"><i className="fas fa-info-circle" />Used for account recovery only</div>}
+                    </Col>
+                  )}
+                </Row>
               </div>
             </div>
           )}
