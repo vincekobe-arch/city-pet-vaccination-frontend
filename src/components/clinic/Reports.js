@@ -126,7 +126,7 @@ const findPlaces = async (q, sessionRef, map) => {
         input: q,
         sessionToken: sessionRef.current,
         includedRegionCodes: ['ph'],
-        locationRestriction: MUNTI_BOUNDS,
+        locationBias: MUNTI_BOUNDS,
       });
       return (suggestions || []).map(x => x.placePrediction).filter(Boolean).slice(0, 6).map(p => ({
         main: p.mainText?.text || p.text?.text || '',
@@ -143,7 +143,7 @@ const findPlaces = async (q, sessionRef, map) => {
   try {
     if (gm.places?.AutocompleteService) {
       const preds = await new Promise((res) => new gm.places.AutocompleteService().getPlacePredictions(
-        { input: q, componentRestrictions: { country: 'ph' }, bounds: MUNTI_BOUNDS, strictBounds: true },
+        { input: q, componentRestrictions: { country: 'ph' }, bounds: MUNTI_BOUNDS, strictBounds: false },
         (p, status) => res(status === 'OK' ? p : (status === 'ZERO_RESULTS' ? [] : null))
       ));
       if (preds) {
