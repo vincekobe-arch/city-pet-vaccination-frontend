@@ -49,12 +49,41 @@ const Register = () => {
   const [fieldErrors, setFieldErrors]             = useState({});
   const [focusedField, setFocusedField]           = useState(null);
   const [mousePosition, setMousePosition]         = useState({ x: 0, y: 0 });
+  const [secondaryEmail, setSecondaryEmail]       = useState('');
+  const [secondaryEmailError, setSecondaryEmailError] = useState('');
+  const [secondaryEmailChecking, setSecondaryEmailChecking] = useState(false);
+  const [secondarySaving, setSecondarySaving]     = useState(false);
+  const [registeredToken, setRegisteredToken]     = useState('');
+  const [registeredUser, setRegisteredUser]       = useState(null);
 
   useEffect(() => {
     const handleMouseMove = (e) => setMousePosition({ x: e.clientX, y: e.clientY });
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
+
+    useEffect(() => {
+    if (!secondaryEmail) { setSecondaryEmailError(''); return; }
+    const val = secondaryEmail.toLowerCase().trim();
+    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(val)) {
+      setSecondaryEmailError('Invalid email format'); return;
+    }
+    if (!val.split('@')[1]?.endsWith('.com')) {
+      setSecondaryEmailError('Email domain must end with .com'); return;
+    }
+    if (val === formData.email.toLowerCase()) {
+      setSecondaryEmailError('Secondary email must be different from your primary email'); return;
+    }
+    setSecondaryEmailChecking(true);
+    const t = setTimeout(async () => {
+      try {
+        const res = await axios.post(`${API_BASE_URL}/auth/check-email.php`, { email: val }, { headers: { 'Content-Type': 'application/json' } });
+        setSecondaryEmailError(res.data.exists ? 'This email is already in use' : '');
+      } catch { setSecondaryEmailError(''); }
+      finally { setSecondaryEmailChecking(false); }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [secondaryEmail, formData.email]);
 
   // ── Email availability check ──────────────────────────────
   useEffect(() => {
@@ -305,13 +334,12 @@ const handleOtpPaste = (e) => {
       }, { headers: { 'Content-Type': 'application/json' } });
 
       if (res.data.success) {
-        setSuccess('Registration successful! Redirecting to your dashboard...');
         setAuth(res.data.token, res.data.user);
         sessionStorage.removeItem(STORAGE_KEY);
         sessionStorage.setItem('showVerifyPrompt', '1');
-        setTimeout(() => {
-          window.location.replace('/community/dashboard');
-        }, 2000);
+        setRegisteredToken(res.data.token);
+        setRegisteredUser(res.data.user);
+        setStep(3);
       } else { throw new Error(res.data.error || 'Registration failed'); }
     } catch (err) {
       const resData = err.response?.data;
@@ -825,6 +853,139 @@ const handleOtpPaste = (e) => {
               <div className="text-center mt-3">
                 <p style={{ color:'#aaa', fontSize:'0.82rem' }}>
                   <i className="fas fa-shield-alt me-2" />Secure and encrypted connection
+                </p>
+              </div>
+            </Col>
+          </Row>
+        </Container>
+      </div>
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  //  STEP 2 – Email verification
+  // ═══════════════════════════════════════════════════════════
+  if (step === 3) {
+    const isSecondaryValid = secondaryEmail && !secondaryEmailError && !secondaryEmailChecking &&
+      /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.com$/.test(secondaryEmail.toLowerCase()) &&
+      secondaryEmail.toLowerCase() !== formData.email.toLowerCase();
+
+    const handleSecondaryEmailSave = async () => {
+      if (!isSecondaryValid || secondarySaving) return;
+      setSecondarySaving(true);
+      try {
+        await axios.put(`${API_BASE_URL}/auth/update-secondary-email.php`,
+          { secondary_email: secondaryEmail.toLowerCase().trim() },
+          { headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${registeredToken}` } }
+        );
+        window.location.replace('/community/dashboard');
+      } catch (err) {
+        setSecondaryEmailError(err.response?.data?.error || 'Failed to save. You can add it later in your profile.');
+        setSecondarySaving(false);
+      }
+    };
+
+    return (
+      <div style={{ ...sharedPageBg, display: 'flex', alignItems: 'center', minHeight: '100vh' }}>
+        <style>{globalStyles}</style>
+        <div style={{ position:'absolute', width:'500px', height:'500px', background:'#ffc107', borderRadius:'50%', opacity:0.08, filter:'blur(100px)', top:'-250px', right:'-250px', animation:'pulse 4s ease-in-out infinite' }} />
+        <div style={{ position:'absolute', width:'400px', height:'400px', background:'#3b82f6', borderRadius:'50%', opacity:0.07, filter:'blur(100px)', bottom:'-200px', left:'-200px', animation:'pulse 4s ease-in-out infinite', animationDelay:'2s' }} />
+        <div style={{ position:'absolute', width:'300px', height:'300px', background:'radial-gradient(circle,rgba(255,193,7,0.12) 0%,transparent 70%)', borderRadius:'50%', pointerEvents:'none', left:mousePosition.x-150, top:mousePosition.y-150, transition:'left 0.3s,top 0.3s', zIndex:1 }} />
+        <Container style={{ position: 'relative', zIndex: 2, zoom: '0.75' }}>
+          <Row className="justify-content-center">
+            <Col lg={5} md={7}>
+              <Card className="shadow-lg border-0" style={sharedCard}>
+                <Card.Body className="p-5">
+                  <div className="text-center mb-4">
+                    <div style={{ width:'64px', height:'64px', borderRadius:'50%', background:'rgba(16,185,129,0.12)', border:'2px solid rgba(16,185,129,0.3)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 1rem' }}>
+                      <i className="fas fa-check" style={{ color:'#10b981', fontSize:'1.6rem' }} />
+                    </div>
+                    <h3 style={{ fontWeight:'800', fontSize:'1.75rem', color:'#1a1a1a', marginBottom:'0.4rem' }}>You're registered!</h3>
+                    <p style={{ color:'#9ca3af', fontSize:'0.9rem', marginBottom:0 }}>Add a backup email to help recover your account if you ever lose access.</p>
+                  </div>
+
+                  {/* Primary email info */}
+                  <div style={{ display:'flex', alignItems:'center', gap:'0.6rem', padding:'0.75rem 1rem', borderRadius:'12px', background:'rgba(16,185,129,0.06)', border:'1.5px solid rgba(16,185,129,0.2)', marginBottom:'1.5rem' }}>
+                    <i className="fas fa-envelope" style={{ color:'#10b981', fontSize:'1rem' }} />
+                    <div>
+                      <div style={{ fontSize:'0.72rem', fontWeight:'700', color:'#10b981', textTransform:'uppercase', letterSpacing:'0.05em' }}>Primary email (verified)</div>
+                      <div style={{ fontSize:'0.9rem', fontWeight:'600', color:'#1a1a1a' }}>{formData.email}</div>
+                    </div>
+                  </div>
+
+                  {/* Secondary email input */}
+                  <Form.Group className="mb-4">
+                    <Form.Label style={labelStyle}>
+                      <i className="fas fa-envelope me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />
+                      Backup Email Address
+                      <span style={{ marginLeft:'0.4rem', fontSize:'0.72rem', fontWeight:'600', color:'#9ca3af', textTransform:'none', letterSpacing:0 }}>(optional)</span>
+                    </Form.Label>
+                    <div style={{ position:'relative' }}>
+                      <Form.Control
+                        type="email"
+                        value={secondaryEmail}
+                        onChange={e => { setSecondaryEmail(e.target.value); if (secondaryEmailError) setSecondaryEmailError(''); }}
+                        onFocus={() => setFocusedField('secondaryEmail')}
+                        onBlur={() => setFocusedField(null)}
+                        placeholder="backup@gmail.com"
+                        disabled={secondarySaving}
+                        style={{
+                          ...inputStyle('secondaryEmail'),
+                          paddingRight:'3rem',
+                          border: secondaryEmailError ? '2px solid #ef4444'
+                            : isSecondaryValid ? '2px solid #10b981'
+                            : focusedField === 'secondaryEmail' ? '2px solid #ffc107'
+                            : '2px solid rgba(0,0,0,0.1)',
+                        }}
+                      />
+                      <div style={{ position:'absolute', right:'0.75rem', top:'50%', transform:'translateY(-50%)' }}>
+                        {secondaryEmailChecking && <Spinner animation="border" style={{ color:'#ffc107', width:'14px', height:'14px', borderWidth:'2px', display:'block' }} />}
+                        {!secondaryEmailChecking && secondaryEmail && (
+                          isSecondaryValid
+                            ? <i className="fas fa-check-circle" style={{ color:'#10b981' }} />
+                            : secondaryEmailError ? <i className="fas fa-times-circle" style={{ color:'#ef4444' }} /> : null
+                        )}
+                      </div>
+                    </div>
+                    {secondaryEmailError && <FieldError msg={secondaryEmailError} />}
+                    {isSecondaryValid && <FieldOk msg="Looks good!" />}
+                    <small style={{ display:'block', marginTop:'0.5rem', color:'#9ca3af', fontSize:'0.8rem' }}>
+                      <i className="fas fa-info-circle me-1" />Used for account recovery only. No OTP needed.
+                    </small>
+                  </Form.Group>
+
+                  {/* Buttons */}
+                  <div style={{ display:'flex', flexDirection:'column', gap:'0.65rem' }}>
+                    <Button
+                      onClick={handleSecondaryEmailSave}
+                      disabled={!isSecondaryValid || secondarySaving}
+                      className="w-100 border-0"
+                      style={{
+                        height:'52px', borderRadius:'14px',
+                        background: !isSecondaryValid || secondarySaving ? '#d1d5db' : 'linear-gradient(135deg,#ffc107 0%,#ffb300 100%)',
+                        color:'#000', fontWeight:'700', fontSize:'1rem',
+                        boxShadow: !isSecondaryValid || secondarySaving ? 'none' : '0 8px 24px rgba(255,193,7,0.4)',
+                        transition:'all 0.3s',
+                      }}>
+                      {secondarySaving ? <WaveDots color="#666" /> : <><i className="fas fa-save me-2" />Save & Go to Dashboard</>}
+                    </Button>
+                    <Button
+                      variant="link"
+                      onClick={() => window.location.replace('/community/dashboard')}
+                      disabled={secondarySaving}
+                      className="w-100 text-decoration-none"
+                      style={{ color:'#9ca3af', fontWeight:'600', fontSize:'0.9rem', border:'1.5px solid rgba(0,0,0,0.08)', borderRadius:'14px', height:'48px', transition:'all 0.3s' }}
+                      onMouseOver={e => { e.currentTarget.style.borderColor='#ffc107'; e.currentTarget.style.color='#ffc107'; }}
+                      onMouseOut={e  => { e.currentTarget.style.borderColor='rgba(0,0,0,0.08)'; e.currentTarget.style.color='#9ca3af'; }}>
+                      <i className="fas fa-forward me-2" />Skip for now
+                    </Button>
+                  </div>
+                </Card.Body>
+              </Card>
+
+              <div className="text-center mt-3">
+                <p style={{ color:'#aaa', fontSize:'0.82rem' }}>
+                  <i className="fas fa-info-circle me-1" />You can always add a backup email later in your profile settings.
                 </p>
               </div>
             </Col>
