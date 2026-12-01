@@ -1514,12 +1514,14 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
   // Full URL for a report photo stored on the API server
   const API_BASE = (window.location.hostname === 'localhost'
     ? 'http://localhost/city-pet-vaccination-api'
-    : 'https://city-pet-vaccination-api.onrender.com').replace(/\/+$/, '');
+    : 'https://api.petunity-muntinlupacity.com').replace(/\/+$/, '');
   const getImgUrl = (img) => {
     if (!img) return '';
     if (img.startsWith('http')) return img;
-    return `${API_BASE}/${img.replace(/^\/+/, '')}`;
-  };
+    // Handle both report images (uploads/reports/) and lost pet photos (uploads/lost_pets/)
+    const clean = img.replace(/^\/+/, '');
+    return `${API_BASE}/${clean}`;
+};
 
   const isVerified = () => ownerProfile?.verification_status === 'fully_verified';
   const handleOpenSubmitModalGated = () => {
