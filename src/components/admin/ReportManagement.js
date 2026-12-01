@@ -563,7 +563,7 @@ const GoogleMapPicker = ({ lat, lng, onLocationSelect, onAddressResolve, onBaran
       inset: isFullscreen ? 0 : 'auto',
       zIndex: isFullscreen ? 9999 : 'auto',
       background: isFullscreen ? '#fff' : 'transparent',
-      padding: isFullscreen ? '1rem' : 0,
+      padding: 0,
       display: 'flex',
       flexDirection: 'column',
     }}>
@@ -610,10 +610,10 @@ const GoogleMapPicker = ({ lat, lng, onLocationSelect, onAddressResolve, onBaran
 
       <div ref={wrapRef} style={{
         position: 'relative',
-        height: isFullscreen ? '100%' : (height || (readOnly ? '250px' : '400px')),
+        height: isFullscreen ? '100vh' : (height || (readOnly ? '250px' : '400px')),
         width: '100%',
         aspectRatio: isFullscreen || height ? 'auto' : (readOnly ? 'auto' : '1 / 1'),
-        borderRadius: '8px',
+        borderRadius: isFullscreen ? '0' : '8px',
         overflow: 'hidden',
         flex: isFullscreen ? 1 : 'auto',
       }}>
