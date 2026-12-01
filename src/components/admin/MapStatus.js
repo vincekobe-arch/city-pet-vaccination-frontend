@@ -1173,7 +1173,7 @@ export default function MapStatus() {
           <Col lg={8} xl={9} className="map-col order-1 order-lg-2">
             <div className={`dash-panel map-card ${isFullscreen ? 'map-fullscreen' : ''}`}>
               {/* Top bar */}
-              <div style={{ position: 'absolute', top: 12, left: 12, right: 12, zIndex: 10, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem', pointerEvents: 'none', flexWrap: 'wrap' }}>
+              <div style={{ position: 'absolute', top: 12, left: 12, right: 12, zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', pointerEvents: 'none', flexWrap: 'nowrap' }}>
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', pointerEvents: 'auto' }}>
                   <div className="glass seg" role="group" aria-label="Filter by status">
                     <span className="seg-indicator" style={{ transform: `translateX(calc(${STATUS_FILTERS.findIndex(f => f.v === filterStatus)} * 100%))` }} />
