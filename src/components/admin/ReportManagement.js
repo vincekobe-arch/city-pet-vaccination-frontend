@@ -83,7 +83,7 @@ const getActionButtons = (report) => {
 
 const API_BASE = (window.location.hostname === 'localhost'
   ? 'http://localhost/city-pet-vaccination-api'
-  : 'https://city-pet-vaccination-api.onrender.com').replace(/\/+$/, '');
+  : 'https://api.petunity-muntinlupacity.com').replace(/\/+$/, '');
 const getImgUrl = (img) => {
   if (!img) return '';
   if (img.startsWith('http') || img.startsWith('data:') || img.startsWith('blob:')) return img;
