@@ -734,7 +734,7 @@ const LandingPage = () => {
                         </>
                       )}
                     </div>
-                    <button className="lp-map-btn" onClick={() => navigate('/owner/map-status')}>
+                    <button className="lp-map-btn" onClick={() => navigate('/community/map-status')}>
                       <i className="fas fa-expand-alt" /> Open Full Map
                     </button>
                   </div>
