@@ -21,7 +21,6 @@ api.interceptors.request.use(
     const token = localStorage.getItem(TOKEN_KEY);
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
-      console.log('🔑 Token attached to request:', token.substring(0, 20) + '...');
     }
     // Let browser set Content-Type automatically for FormData (includes boundary)
     if (config.data instanceof FormData) {
@@ -103,7 +102,6 @@ export const petAPI = {
   restore: (id) => api.put(`/pets/restore/${id}`),
   forceDelete: (id) => api.delete(`/pets/force-delete/${id}`),
   uploadPhoto: (id, formData) => {
-    console.log('📸 Upload token:', localStorage.getItem('pet_vaccination_token'));
     return api.post(`/pets/upload-photo/${id}`, formData);
   },
   archived: () => api.get('/pets/archived'),
@@ -203,10 +201,8 @@ export const scheduleAPI = {
   
   // ✅ NEW: Get vaccine registration counts per vaccine
   getVaccineRegistrationCounts: (scheduleId) => {
-    console.log('📊 Fetching vaccine counts for schedule:', scheduleId);
     return api.get(`/schedules/vaccination/${scheduleId}/vaccine-counts`)
       .then(response => {
-        console.log('✅ Vaccine counts fetched:', response.data);
         return response;
       })
       .catch(error => {
@@ -217,14 +213,9 @@ export const scheduleAPI = {
   
   cancelRegistration: (registrationId) => {
   const url = `/schedules/cancel-registration/${registrationId}`;
-  console.log('🗑️ Cancelling registration:');
-  console.log('  - URL:', url);
-  console.log('  - Registration ID:', registrationId);
-  console.log('  - Full URL:', `${API_BASE_URL}${url}`);
   
   return api.delete(url)
     .then(response => {
-      console.log('✅ Cancel registration success:', response.data);
       return response;
     })
     .catch(error => {
@@ -238,14 +229,9 @@ export const scheduleAPI = {
   
   updateRegistration: (registrationId, data) => {
     const url = `/schedules/update-registration/${registrationId}`;
-    console.log('✏️ Updating registration:');
-    console.log('  - URL:', url);
-    console.log('  - Registration ID:', registrationId);
-    console.log('  - Data:', data);
     
     return api.put(url, data)
       .then(response => {
-        console.log('✅ Update registration success:', response.data);
         return response;
       })
       .catch(error => {
@@ -337,10 +323,8 @@ export const officialAPI = {
 // Verification API
 export const verificationAPI = {
   sendCode: (email, name = '') => {
-    console.log('📧 Sending verification code to:', email);
     return api.post('/verification/send', { email, name })
       .then(response => {
-        console.log('✅ Verification code sent successfully');
         return response;
       })
       .catch(error => {
@@ -350,10 +334,8 @@ export const verificationAPI = {
   },
   
   verifyCode: (email, code) => {
-    console.log('🔍 Verifying code for:', email);
     return api.post('/verification/verify', { email, code })
       .then(response => {
-        console.log('✅ Code verified successfully');
         return response;
       })
       .catch(error => {
@@ -363,10 +345,8 @@ export const verificationAPI = {
   },
   
   resendCode: (email) => {
-    console.log('🔄 Resending verification code to:', email);
     return api.post('/verification/resend', { email })
       .then(response => {
-        console.log('✅ Verification code resent successfully');
         return response;
       })
       .catch(error => {
