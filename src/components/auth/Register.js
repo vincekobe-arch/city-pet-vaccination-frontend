@@ -40,6 +40,7 @@ const Register = () => {
   const otpRefs = React.useRef([]);
   const [passwordErrors, setPasswordErrors]       = useState([]);
   const [resendCooldown, setResendCooldown]       = useState(0);
+  const [codeExpiry, setCodeExpiry]               = useState(0);
   const [showPassword, setShowPassword]           = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [usernameError, setUsernameError]         = useState('');
@@ -269,6 +270,7 @@ const Register = () => {
 
       if (res.data.success && res.data.requires_verification) {
         setSuccess('Verification code sent to your email! Please check your inbox.');
+        startExpiryCountdown();
         setStep(2);
       } else { throw new Error('Unexpected response from server'); }
     } catch (err) {
@@ -364,6 +366,7 @@ const handleOtpPaste = (e) => {
           const iv = setInterval(() => {
             setResendCooldown(prev => { if (prev <= 1) { clearInterval(iv); return 0; } return prev - 1; });
           }, 1000);
+          startExpiryCountdown();
           // Refocus first OTP box
           setTimeout(() => otpRefs.current[0]?.focus(), 100);
         } catch (resendErr) {
@@ -385,6 +388,23 @@ const handleOtpPaste = (e) => {
     }
   };
 
+  const startExpiryCountdown = () => {
+    setCodeExpiry(120);
+    const iv = setInterval(() => {
+      setCodeExpiry(prev => {
+        if (prev <= 1) { clearInterval(iv); return 0; }
+        return prev - 1;
+      });
+    }, 1000);
+    return iv;
+  };
+
+  const formatExpiry = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
   const handleResendCode = async () => {
     if (resendCooldown > 0) return;
     setLoading(true); setError(''); setSuccess('');
@@ -403,6 +423,7 @@ const handleOtpPaste = (e) => {
       const iv = setInterval(() => {
         setResendCooldown(prev => { if (prev <= 1) { clearInterval(iv); return 0; } return prev - 1; });
       }, 1000);
+      startExpiryCountdown();
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to resend code');
     } finally { setLoading(false); }
@@ -1072,16 +1093,24 @@ const handleOtpPaste = (e) => {
                       ))}
                     </div>
                     <div className="text-center mt-2">
-                      <small style={{ color:'#9ca3af', fontSize:'0.85rem' }}>
-                        <i className="fas fa-clock me-1" />Code expires in 15 minutes
-                      </small>
+                      {codeExpiry > 0 ? (
+                        <small style={{ color: codeExpiry <= 30 ? '#ef4444' : '#9ca3af', fontSize:'0.85rem', fontWeight: codeExpiry <= 30 ? '700' : '400', transition:'all 0.3s' }}>
+                          <i className="fas fa-clock me-1" />
+                          Code expires in{' '}
+                          <span style={{ fontWeight:'700' }}>{formatExpiry(codeExpiry)}</span>
+                        </small>
+                      ) : (
+                        <small style={{ color:'#ef4444', fontSize:'0.85rem', fontWeight:'700' }}>
+                          <i className="fas fa-times-circle me-1" />Code has expired — please request a new one
+                        </small>
+                      )}
                     </div>
                   </Form.Group>
 
-                  <Button type="submit" disabled={loading || verificationCode.length !== 6} className="w-100 border-0 mb-3"
+                  <Button type="submit" disabled={loading || verificationCode.length !== 6 || codeExpiry === 0} className="w-100 border-0 mb-3"
                     style={{
                       height:'52px', borderRadius:'14px',
-                      background: loading || verificationCode.length !== 6 ? '#d1d5db' : 'linear-gradient(135deg,#ffc107 0%,#ffb300 100%)',
+                      background: loading || verificationCode.length !== 6 || codeExpiry === 0 ? '#d1d5db' : 'linear-gradient(135deg,#ffc107 0%,#ffb300 100%)',
                       color:'#000', fontWeight:'700', fontSize:'1rem',
                       boxShadow: loading || verificationCode.length !== 6 ? 'none' : '0 8px 24px rgba(255,193,7,0.4)',
                       transition:'all 0.3s',
