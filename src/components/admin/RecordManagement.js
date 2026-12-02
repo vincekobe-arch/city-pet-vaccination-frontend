@@ -2721,6 +2721,7 @@ const getSelectedPet = () => {
                   (formData.record_type === 'vaccination' && !formData.vaccination_date) ||
                   // Sterilization
                   (formData.record_type === 'sterilization' && !formData.sterilization_date) ||
+                  (formData.record_type === 'sterilization' && hasSterilizationRecord(getSelectedPet())) ||
                   // Microchip
                   (formData.record_type === 'microchip' && !formData.microchip_subtype) ||
                   (formData.record_type === 'microchip' && formData.microchip_subtype === 'microchip' && !formData.microchip_number?.trim()) ||
