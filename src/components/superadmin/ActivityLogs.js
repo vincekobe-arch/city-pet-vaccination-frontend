@@ -46,9 +46,10 @@ const TYPE_META = {
 };
 
 const CATEGORY_TAGS = {
-  record: { label: 'Record', bg: 'rgba(255,193,7,0.16)', fg: '#8a6700' },
-  event:  { label: 'Event',  bg: 'rgba(13,110,253,0.1)', fg: '#0d6efd' },
-  system: { label: 'System', bg: 'rgba(107,114,128,0.12)', fg: '#4b5563' },
+  record:    { label: 'Record',    bg: 'rgba(255,193,7,0.16)', fg: '#8a6700' },
+  event:     { label: 'Event',     bg: 'rgba(13,110,253,0.1)', fg: '#0d6efd' },
+  system:    { label: 'System',    bg: 'rgba(107,114,128,0.12)', fg: '#4b5563' },
+  community: { label: 'Community', bg: 'rgba(13,162,192,0.12)', fg: '#0a7a91' },
 };
 
 // One key per person who performed an action (used by the export modal)
@@ -141,7 +142,8 @@ const ActivityLogs = () => {
   const filteredLogs = useMemo(() => {
     const term = filters.search.trim().toLowerCase();
     return logs.filter((log) => {
-      if (filters.role === 'admin' && log.performed_by_role === 'private_clinic') return false;
+      if (filters.role === 'admin' && log.performed_by_role !== 'barangay_official') return false;
+      if (filters.role === 'superadmin' && log.performed_by_role !== 'super_admin') return false;
       if (filters.role === 'clinic' && log.performed_by_role !== 'private_clinic') return false;
       if (filters.category && log.category !== filters.category) return false;
       if (filters.type && getBaseType(log) !== filters.type) return false;
@@ -164,6 +166,7 @@ const ActivityLogs = () => {
   const counts = useMemo(() => ({
     records: filteredLogs.filter((l) => l.category === 'record').length,
     events: filteredLogs.filter((l) => l.category === 'event').length,
+    community: filteredLogs.filter((l) => l.category === 'community').length,
     system: filteredLogs.filter((l) => l.category === 'system').length,
   }), [filteredLogs]);
 
@@ -441,12 +444,12 @@ const ActivityLogs = () => {
             />
           </div>
           <div className="al-seg" role="group" aria-label="Added by">
-            {[['', 'All users'], ['admin', 'City Vet'], ['clinic', 'Clinics']].map(([v, l]) => (
+            {[['', 'All users'], ['admin', 'City Vet'], ['superadmin', 'Super Admin'], ['clinic', 'Clinics']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.role === v ? 'on' : ''} onClick={() => setFilter('role', v)} aria-pressed={filters.role === v}>{l}</button>
             ))}
           </div>
           <div className="al-seg" role="group" aria-label="Category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['community', 'Community'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.category === v ? 'on' : ''} onClick={() => setFilter('category', v)} aria-pressed={filters.category === v}>{l}</button>
             ))}
           </div>
@@ -493,6 +496,7 @@ const ActivityLogs = () => {
             <>
               <span className="al-mini"><i style={{ background: '#e0a800' }} />{counts.records} record{counts.records !== 1 ? 's' : ''}</span>
               <span className="al-mini"><i style={{ background: '#0d6efd' }} />{counts.events} event{counts.events !== 1 ? 's' : ''}</span>
+              {counts.community > 0 && <span className="al-mini"><i style={{ background: '#0aa2c0' }} />{counts.community} community</span>}
               {counts.system > 0 && <span className="al-mini"><i style={{ background: '#6b7280' }} />{counts.system} system</span>}
             </>
           )}
@@ -673,7 +677,7 @@ const ActivityLogs = () => {
 
           <p className="al-msec mt-3"><i className="fas fa-layer-group" />Category</p>
           <div className="al-seg" role="group" aria-label="Export category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['community', 'Community'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={exportCategory === v ? 'on' : ''} onClick={() => setExportCategory(v)} aria-pressed={exportCategory === v}>{l}</button>
             ))}
           </div>
