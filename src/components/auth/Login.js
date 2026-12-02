@@ -69,8 +69,6 @@ const Login = ({ onLogin }) => {
       const response = await authAPI.login(formData);
       
       const { token, user, user_details } = response.data;
-console.log('LOGIN RESPONSE:', JSON.stringify(response.data, null, 2));
-console.log('USER DETAILS:', JSON.stringify(response.data.user_details, null, 2));
 
 if (!token || !user) {
   setError('Invalid response from server');
