@@ -198,12 +198,13 @@ const EditProfile = ({ darkMode }) => {
     try {
       const payload = {};
       if (canEditProfile) {
-        payload.first_name     = formData.first_name;
-        payload.middle_name    = formData.middle_name;
-        payload.last_name      = formData.last_name;
-        payload.phone          = formData.phone;
-        payload.secondary_email = formData.secondary_email.trim().toLowerCase() || null;
+        payload.first_name      = formData.first_name;
+        payload.middle_name     = formData.middle_name;
+        payload.last_name       = formData.last_name;
+        payload.phone           = formData.phone;
       }
+      // Always include secondary_email regardless of verification status
+      payload.secondary_email = formData.secondary_email.trim().toLowerCase() || null;
       if (changingPassword) {
         payload.current_password = formData.current_password;
         payload.password         = formData.new_password;
