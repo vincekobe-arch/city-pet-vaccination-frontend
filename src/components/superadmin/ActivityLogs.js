@@ -4,9 +4,10 @@ import { activityLogAPI, handleAPIError } from '../../services/api';
 import { todayPH } from '../../utils/serverTime';
 
 const ROLE_LABELS = {
-  barangay_official: 'City Vet Admin',
+  barangay_official: 'Admin',
   private_clinic: 'Private Clinic',
   super_admin: 'Super Admin',
+  pet_owner: 'Pet Owner',
 };
 
 const TYPE_OPTIONS = [
@@ -14,9 +15,10 @@ const TYPE_OPTIONS = [
   { value: 'deworming', label: 'Deworming' },
   { value: 'sterilization', label: 'Sterilization' },
   { value: 'microchip', label: 'Microchip' },
-  { value: 'walk_in', label: 'Walk-ins' },
   { value: 'seminar', label: 'Seminar' },
   { value: 'other', label: 'Other Events' },
+  { value: 'pet_registered', label: 'Pet Registered' },
+  { value: 'pet_updated', label: 'Pet Updated' },
 ];
 
 const TYPE_META = {
@@ -43,6 +45,10 @@ const TYPE_META = {
   lost_pet_removed:    { color: '#dc3545', icon: 'fa-trash-alt' },
   walk_in_updated:     { color: '#fd7e14', icon: 'fa-edit' },
   walk_in_deleted:     { color: '#dc3545', icon: 'fa-trash-alt' },
+  pet_registered:      { color: '#20c997', icon: 'fa-paw' },
+  pet_updated:         { color: '#20c997', icon: 'fa-edit' },
+  event_registration:  { color: '#0aa2c0', icon: 'fa-calendar-plus' },
+  report_submitted:    { color: '#dc3545', icon: 'fa-flag' },
 };
 
 const CATEGORY_TAGS = {
@@ -82,6 +88,19 @@ const formatTime = (value) => {
   return d && !isNaN(d) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
 };
 
+// Shows time only when the underlying value actually carries one
+// (health-record dates like vaccination_date are DATE-only in the DB,
+// so they stay date-only here rather than showing a fake midnight time).
+const formatActivityWhen = (value) => {
+  if (!value) return '';
+  const d = toDate(value);
+  if (!d || isNaN(d)) return '';
+  const carriesTime = String(value).length > 10;
+  return carriesTime
+    ? d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+};
+
 // "08:30:00" -> "8:30 AM"
 const formatClock = (value) => {
   if (!value) return '';
@@ -98,14 +117,21 @@ const initialsOf = (name) =>
   (name || '?').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
 const ActivityLogs = () => {
-  const [logs, setLogs] = useState([]);
+  const [logs, setLogs] = useState([]);           // current page only
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [categoryCounts, setCategoryCounts] = useState({ record: 0, event: 0, community: 0, system: 0 });
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Export modal
+  // Export modal — needs the FULL filtered set (not just the visible page),
+  // so it's fetched separately only when the modal is actually opened.
   const [showExport, setShowExport] = useState(false);
+  const [exportAllLogs, setExportAllLogs] = useState([]);
+  const [exportLoading, setExportLoading] = useState(false);
   const [exportUsers, setExportUsers] = useState([]);          // selected user keys
   const [userSearch, setUserSearch] = useState('');
   const [exportRange, setExportRange] = useState('today');     // today | range | all
@@ -113,22 +139,49 @@ const ActivityLogs = () => {
   const [exportTo, setExportTo] = useState('');
   const [exportCategory, setExportCategory] = useState('');
 
+  // Debounce the free-text search so every keystroke doesn't hit the server
   useEffect(() => {
-    loadLogs();
-  }, []);
+    const t = setTimeout(() => setDebouncedSearch(filters.search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [filters.search]);
 
+  // Any filter change jumps back to page 1
   useEffect(() => {
     setPage(1);
-  }, [filters]);
+  }, [filters.role, filters.category, filters.type, filters.dateFrom, filters.dateTo, debouncedSearch]);
+
+  // Fetches exactly one page from the server — old rows are fully replaced,
+  // never accumulated, so memory and render cost stay flat as history grows.
+  useEffect(() => {
+    loadLogs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, filters.role, filters.category, filters.type, filters.dateFrom, filters.dateTo, debouncedSearch]);
+
+  const buildQuery = (pageNum, limit = PAGE_SIZE) => {
+    const params = new URLSearchParams();
+    params.set('page', pageNum);
+    params.set('limit', limit);
+    if (filters.role) params.set('role', filters.role);
+    if (filters.category) params.set('category', filters.category);
+    if (filters.type) params.set('type', filters.type);
+    if (filters.dateFrom) params.set('date_from', filters.dateFrom);
+    if (filters.dateTo) params.set('date_to', filters.dateTo);
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    return '?' + params.toString();
+  };
 
   const loadLogs = async () => {
     try {
       setLoading(true);
       setError('');
-      const res = await activityLogAPI.getAll();
+      const res = await activityLogAPI.getAll(buildQuery(page));
       setLogs(res.data.logs || []);
+      setTotal(res.data.total || 0);
+      setTotalPages(res.data.total_pages || 1);
+      setCategoryCounts(res.data.category_counts || { record: 0, event: 0, community: 0, system: 0 });
     } catch (err) {
       setError(handleAPIError(err).message);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
@@ -139,41 +192,10 @@ const ActivityLogs = () => {
   const resetFilters = () => setFilters(EMPTY_FILTERS);
   const hasFilters = Object.values(filters).some(Boolean);
 
-  const filteredLogs = useMemo(() => {
-    const term = filters.search.trim().toLowerCase();
-    return logs.filter((log) => {
-      if (filters.role === 'admin' && log.performed_by_role !== 'barangay_official') return false;
-      if (filters.role === 'superadmin' && log.performed_by_role !== 'super_admin') return false;
-      if (filters.role === 'clinic' && log.performed_by_role !== 'private_clinic') return false;
-      if (filters.category && log.category !== filters.category) return false;
-      if (filters.type && getBaseType(log) !== filters.type) return false;
-
-      const addedOn = (log.created_at || '').slice(0, 10);
-      if (filters.dateFrom && addedOn < filters.dateFrom) return false;
-      if (filters.dateTo && addedOn > filters.dateTo) return false;
-
-      if (term) {
-        const haystack = [
-          log.performed_by_name, log.organization, log.action, log.item_name,
-          log.pet_name, log.registration_number, log.owner_name, log.location, log.details,
-        ].join(' ').toLowerCase();
-        if (!haystack.includes(term)) return false;
-      }
-      return true;
-    });
-  }, [logs, filters]);
-
-  const counts = useMemo(() => ({
-    records: filteredLogs.filter((l) => l.category === 'record').length,
-    events: filteredLogs.filter((l) => l.category === 'event').length,
-    community: filteredLogs.filter((l) => l.category === 'community').length,
-    system: filteredLogs.filter((l) => l.category === 'system').length,
-  }), [filteredLogs]);
-
-  // Everyone who appears in the logs, for the export modal
+  // Everyone who appears in the export source set
   const people = useMemo(() => {
     const map = new Map();
-    logs.forEach((log) => {
+    exportAllLogs.forEach((log) => {
       const key = userKey(log);
       const cur = map.get(key) || {
         key,
@@ -186,7 +208,7 @@ const ActivityLogs = () => {
       map.set(key, cur);
     });
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [logs]);
+  }, [exportAllLogs]);
 
   const shownPeople = useMemo(() => {
     const t = userSearch.trim().toLowerCase();
@@ -196,7 +218,7 @@ const ActivityLogs = () => {
   const exportLogs = useMemo(() => {
     const today = todayPH();
     const chosen = new Set(exportUsers);
-    return logs.filter((log) => {
+    return exportAllLogs.filter((log) => {
       if (!chosen.has(userKey(log))) return false;
       if (exportCategory && log.category !== exportCategory) return false;
       const day = (log.created_at || '').slice(0, 10);
@@ -207,16 +229,29 @@ const ActivityLogs = () => {
       }
       return true;
     });
-  }, [logs, exportUsers, exportRange, exportFrom, exportTo, exportCategory]);
+  }, [exportAllLogs, exportUsers, exportRange, exportFrom, exportTo, exportCategory]);
 
-  const openExport = () => {
-    setExportUsers(people.map((p) => p.key));
+  const openExport = async () => {
+    setShowExport(true);
     setUserSearch('');
     setExportRange('today');
     setExportFrom(filters.dateFrom || '');
     setExportTo(filters.dateTo || '');
     setExportCategory(filters.category || '');
-    setShowExport(true);
+    setExportLoading(true);
+    try {
+      // Full filtered-by-date/category set, independent of the main table's
+      // current page — the modal's own Date/Category controls re-slice this
+      // client-side exactly as before.
+      const res = await activityLogAPI.getAll('?limit=all');
+      const all = res.data.logs || [];
+      setExportAllLogs(all);
+      setExportUsers([...new Set(all.map(userKey))]);
+    } catch (err) {
+      setError(handleAPIError(err).message);
+    } finally {
+      setExportLoading(false);
+    }
   };
   const toggleUser = (key) =>
     setExportUsers((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
@@ -227,10 +262,9 @@ const ActivityLogs = () => {
   };
   const rangeInvalid = exportRange === 'range' && (!exportFrom || !exportTo || exportFrom > exportTo);
 
-  const totalPages = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
-  const pageLogs = filteredLogs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const firstShown = filteredLogs.length ? (page - 1) * PAGE_SIZE + 1 : 0;
-  const lastShown = Math.min(page * PAGE_SIZE, filteredLogs.length);
+  const pageLogs = logs; // already just this page, fetched from the server
+  const firstShown = total ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const lastShown = Math.min(page * PAGE_SIZE, total);
 
   // Page numbers with gaps, e.g. 1 … 4 5 6 … 12
   const pageNumbers = useMemo(() => {
@@ -249,7 +283,7 @@ const ActivityLogs = () => {
       'Log ID', 'Date Added', 'Time Added', 'Performed By', 'Username', 'Role',
       'Organization / Clinic', 'Clinic Code', 'Office Role', 'Category', 'Action',
       'Item / Event Title', 'Pet Name', 'Registration No.', 'Species', 'Owner',
-      'Veterinarian', 'Record / Event Date', 'Start Time', 'End Time', 'Location', 'Status',
+      'Veterinarian', 'Happened (Date & Time)', 'Start Time', 'End Time', 'Location', 'Status',
     ];
 
     const rows = list.map((log) => [
@@ -444,7 +478,7 @@ const ActivityLogs = () => {
             />
           </div>
           <div className="al-seg" role="group" aria-label="Added by">
-            {[['', 'All users'], ['admin', 'City Vet'], ['superadmin', 'Super Admin'], ['clinic', 'Clinics']].map(([v, l]) => (
+            {[['', 'All users'], ['admin', 'Admin'], ['superadmin', 'Super Admin'], ['clinic', 'Clinics'], ['owner', 'Pet Owners']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.role === v ? 'on' : ''} onClick={() => setFilter('role', v)} aria-pressed={filters.role === v}>{l}</button>
             ))}
           </div>
@@ -490,21 +524,20 @@ const ActivityLogs = () => {
         {/* Summary + export */}
         <div className="al-summary">
           <span className="al-count">
-            {loading ? 'Loading...' : `${filteredLogs.length} log${filteredLogs.length !== 1 ? 's' : ''}`}
+            {loading ? 'Loading...' : `${total} log${total !== 1 ? 's' : ''}`}
           </span>
-          {!loading && filteredLogs.length > 0 && (
+          {!loading && total > 0 && (
             <>
-              <span className="al-mini"><i style={{ background: '#e0a800' }} />{counts.records} record{counts.records !== 1 ? 's' : ''}</span>
-              <span className="al-mini"><i style={{ background: '#0d6efd' }} />{counts.events} event{counts.events !== 1 ? 's' : ''}</span>
-              {counts.community > 0 && <span className="al-mini"><i style={{ background: '#0aa2c0' }} />{counts.community} community</span>}
-              {counts.system > 0 && <span className="al-mini"><i style={{ background: '#6b7280' }} />{counts.system} system</span>}
+              <span className="al-mini"><i style={{ background: '#e0a800' }} />{categoryCounts.record} record{categoryCounts.record !== 1 ? 's' : ''}</span>
+              <span className="al-mini"><i style={{ background: '#0d6efd' }} />{categoryCounts.event} event{categoryCounts.event !== 1 ? 's' : ''}</span>
+              {categoryCounts.community > 0 && <span className="al-mini"><i style={{ background: '#0aa2c0' }} />{categoryCounts.community} community</span>}
+              {categoryCounts.system > 0 && <span className="al-mini"><i style={{ background: '#6b7280' }} />{categoryCounts.system} system</span>}
             </>
           )}
           <div className="ms-auto d-flex gap-2">
-            <button type="button" className="al-btn primary" onClick={openExport} disabled={loading || logs.length === 0}>
+            <button type="button" className="al-btn primary" onClick={openExport} disabled={loading || total === 0}>
               <i className="fas fa-file-export" />Export CSV
-            </button>
-          </div>
+            </button>          </div>
         </div>
 
         {/* Table */}
@@ -513,7 +546,7 @@ const ActivityLogs = () => {
             <div style={{ paddingBottom: '0.5rem' }}>
               {Array.from({ length: 6 }, (_, i) => <div key={i} className="al-skel" style={{ opacity: 1 - i * 0.12 }} />)}
             </div>
-          ) : filteredLogs.length === 0 ? (
+           ) : logs.length === 0 ? (
             <div className="al-empty">
               <div className="ic"><i className="fas fa-clipboard-list" /></div>
               <h6 style={{ fontWeight: 700, color: '#1f2328', marginBottom: '0.25rem' }}>No activity logs found</h6>
@@ -533,8 +566,7 @@ const ActivityLogs = () => {
                   <th className="c-date">Date added</th>
                   <th className="c-by">Performed by</th>
                   <th>Activity</th>
-                  <th className="al-hide-sm al-hide-lt c-when">Record / event date</th>
-                  <th className="c-status">Status</th>
+                  <th className="al-hide-sm al-hide-lt c-when">Happened</th>                  <th className="c-status">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -594,7 +626,7 @@ const ActivityLogs = () => {
                         </div>
                       </td>
                       <td className="al-hide-sm al-hide-lt" style={{ whiteSpace: 'nowrap' }}>
-                        <div>{formatDate(log.activity_date) || <span className="al-muted">—</span>}</div>
+                        <div>{formatActivityWhen(log.activity_date) || <span className="al-muted">—</span>}</div>
                         {log.start_time && (
                           <div className="al-muted">{formatClock(log.start_time)} – {formatClock(log.end_time)}</div>
                         )}
@@ -615,10 +647,10 @@ const ActivityLogs = () => {
         </div>
       </div>
 
-      {!loading && filteredLogs.length > 0 && (
+      {!loading && total > 0 && (
         <div className="al-foot">
           <span className="al-muted" style={{ fontSize: '0.8rem' }}>
-            Showing <strong style={{ color: '#1f2328' }}>{firstShown}–{lastShown}</strong> of {filteredLogs.length}
+            Showing <strong style={{ color: '#1f2328' }}>{firstShown}–{lastShown}</strong> of {total}
           </span>
           <div className="al-pages">
             <button type="button" className="al-page nav" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous page">
@@ -719,7 +751,7 @@ const ActivityLogs = () => {
 
         <div className="al-mfoot">
           <span className="al-preview">
-            {rangeInvalid ? 'Set the dates first' : <><strong>{exportLogs.length}</strong> log{exportLogs.length !== 1 ? 's' : ''} will be exported</>}
+            {exportLoading ? 'Loading all matching logs…' : rangeInvalid ? 'Set the dates first' : <><strong>{exportLogs.length}</strong> log{exportLogs.length !== 1 ? 's' : ''} will be exported</>}
           </span>
           <button type="button" className="al-btn ghost" onClick={() => setShowExport(false)}>Cancel</button>
           <button
