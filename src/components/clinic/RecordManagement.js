@@ -1661,7 +1661,7 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
                         <Form.Text className="text-muted">Format: YYYYMM-XXXX (Example: 202510-0001) — or use Search Pet</Form.Text>
 
         {/* Clinic Pet Search Modal */}
-        <Modal show={showClinicPetSearchModal} onHide={() => { setShowClinicPetSearchModal(false); setClinicPetSearchTerm(''); }} centered dialogClassName="rx-small wide" className="rx-zoom-modal" style={{ zIndex: 1065 }} backdropClassName="rx-backdrop-top">
+        <Modal show={showClinicPetSearchModal} onHide={() => { setShowClinicPetSearchModal(false); setClinicPetSearchTerm(''); }} centered dialogClassName="rx-small wide" className="rx-zoom-modal" style={{ zIndex: 1065 }}>
           <Modal.Header closeButton className="rx-head" style={{ '--c': '#4361ee' }}>
             <div className="rx-head-main">
               <div className="rx-head-ic"><i className="fas fa-search" /></div>

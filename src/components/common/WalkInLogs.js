@@ -13,7 +13,6 @@ const REASONS = {
   microchip:        { label: 'Microchip',                 icon: 'fa-microchip',            color: '#4361ee' },
   consultation:     { label: 'Consultation / Check-up',   icon: 'fa-stethoscope',          color: '#0dcaf0' },
   pet_registration: { label: 'Pet registration',          icon: 'fa-paw',                  color: '#fd7e14' },
-  vet_card:         { label: 'Vet card / certificate',    icon: 'fa-id-card',              color: '#20c997' },
   animal_bite:      { label: 'Animal bite / rabies concern', icon: 'fa-exclamation-triangle', color: '#dc3545' },
   report_follow_up: { label: 'Report follow-up',          icon: 'fa-flag',                 color: '#d63384' },
   inquiry:          { label: 'Inquiry',                   icon: 'fa-question-circle',      color: '#6c757d' },
@@ -56,7 +55,9 @@ const WalkInLogs = () => {
   const user = getUser();
   const isClinic = user?.role === 'private_clinic';
   // The City Vet office does not offer deworming, so admins don't get it as a reason
-  const reasonEntries = Object.entries(REASONS).filter(([k]) => isClinic || k !== 'deworming');
+  const reasonEntries = Object.entries(REASONS).filter(([k]) =>
+  (isClinic ? !['deworming', 'pet_registration', 'report_follow_up'].includes(k) : true)
+);
 
   const [today, setToday] = useState('');
   const [date, setDate] = useState('');          // '' = today (server decides)
