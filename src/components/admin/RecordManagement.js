@@ -2027,21 +2027,8 @@ const getSelectedPet = () => {
   dialogClassName="rx-small wide"
   className="rx-zoom-modal"
   style={{ zIndex: 1065 }}
-  backdrop={false}
+  backdropClassName="rx-backdrop-top"
 >
-  
-  {showPetSearchModal && (
-    <div
-      onClick={() => { setShowPetSearchModal(false); setPetSearchTerm(''); }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.3)',
-        zIndex: 1064,
-        backdropFilter: 'blur(1px)',
-      }}
-    />
-  )}
   <Modal.Header closeButton className="rx-head" style={{ '--c': '#4361ee' }}>
     <div className="rx-head-main">
       <div className="rx-head-ic"><i className="fas fa-search" /></div>
