@@ -2027,7 +2027,6 @@ const getSelectedPet = () => {
   dialogClassName="rx-small wide"
   className="rx-zoom-modal"
   style={{ zIndex: 1065 }}
-  backdropClassName="rx-backdrop-top"
 >
   <Modal.Header closeButton className="rx-head" style={{ '--c': '#4361ee' }}>
     <div className="rx-head-main">
