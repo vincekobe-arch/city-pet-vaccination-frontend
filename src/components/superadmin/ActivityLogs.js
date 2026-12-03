@@ -48,7 +48,7 @@ const TYPE_META = {
   pet_registered:      { color: '#20c997', icon: 'fa-paw' },
   pet_updated:         { color: '#20c997', icon: 'fa-edit' },
   event_registration:  { color: '#0aa2c0', icon: 'fa-calendar-plus' },
-  report_submitted:    { color: '#dc3545', icon: 'fa-flag' },
+
 };
 
 const CATEGORY_TAGS = {
@@ -80,12 +80,12 @@ const toDate = (value) => (value ? new Date(String(value).replace(' ', 'T')) : n
 
 const formatDate = (value) => {
   const d = toDate(value);
-  return d && !isNaN(d) ? d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  return d && !isNaN(d) ? d.toLocaleDateString('en-US', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' }) : '';
 };
 
 const formatTime = (value) => {
   const d = toDate(value);
-  return d && !isNaN(d) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+  return d && !isNaN(d) ? d.toLocaleTimeString('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }) : '';
 };
 
 // Shows time only when the underlying value actually carries one
@@ -279,11 +279,11 @@ const ActivityLogs = () => {
   }, [page, totalPages]);
 
   const exportCSV = (list) => {
-    const headers = [
+        const headers = [
       'Log ID', 'Date Added', 'Time Added', 'Performed By', 'Username', 'Role',
       'Organization / Clinic', 'Clinic Code', 'Office Role', 'Category', 'Action',
       'Item / Event Title', 'Pet Name', 'Registration No.', 'Species', 'Owner',
-      'Veterinarian', 'Happened (Date & Time)', 'Start Time', 'End Time', 'Location', 'Status',
+      'Veterinarian', 'Status',
     ];
 
     const rows = list.map((log) => [
@@ -304,13 +304,8 @@ const ActivityLogs = () => {
       capitalize(log.species),
       log.owner_name,
       log.veterinarian_name,
-      log.activity_date,
-      formatClock(log.start_time),
-      formatClock(log.end_time),
-      log.location,
       capitalize(log.status),
     ]);
-
     const escape = (value) => {
       const text = value === null || value === undefined ? '' : String(value);
       return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -566,7 +561,7 @@ const ActivityLogs = () => {
                   <th className="c-date">Date added</th>
                   <th className="c-by">Performed by</th>
                   <th>Activity</th>
-                  <th className="al-hide-sm al-hide-lt c-when">Happened</th>                  <th className="c-status">Status</th>
+                  <th className="c-status">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -625,12 +620,7 @@ const ActivityLogs = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="al-hide-sm al-hide-lt" style={{ whiteSpace: 'nowrap' }}>
-                        <div>{formatActivityWhen(log.activity_date) || <span className="al-muted">—</span>}</div>
-                        {log.start_time && (
-                          <div className="al-muted">{formatClock(log.start_time)} – {formatClock(log.end_time)}</div>
-                        )}
-                      </td>
+
                       <td>
                         {log.status && (
                           <span className="al-tag" style={{ background: `color-mix(in srgb, ${statusColor} 12%, #fff)`, color: statusColor }}>
