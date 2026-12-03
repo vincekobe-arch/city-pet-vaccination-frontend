@@ -48,14 +48,16 @@ const TYPE_META = {
   pet_registered:      { color: '#20c997', icon: 'fa-paw' },
   pet_updated:         { color: '#20c997', icon: 'fa-edit' },
   event_registration:  { color: '#0aa2c0', icon: 'fa-calendar-plus' },
+  report_submitted:    { color: '#dc3545', icon: 'fa-flag' },
 
 };
 
 const CATEGORY_TAGS = {
-  record:    { label: 'Record',    bg: 'rgba(255,193,7,0.16)', fg: '#8a6700' },
-  event:     { label: 'Event',     bg: 'rgba(13,110,253,0.1)', fg: '#0d6efd' },
+  record:    { label: 'Record',    bg: 'rgba(255,193,7,0.16)',   fg: '#8a6700' },
+  event:     { label: 'Event',     bg: 'rgba(13,110,253,0.1)',   fg: '#0d6efd' },
   system:    { label: 'System',    bg: 'rgba(107,114,128,0.12)', fg: '#4b5563' },
-  community: { label: 'Community', bg: 'rgba(13,162,192,0.12)', fg: '#0a7a91' },
+  community: { label: 'Community', bg: 'rgba(13,162,192,0.12)',  fg: '#0a7a91' },
+  report:    { label: 'Report',    bg: 'rgba(220,53,69,0.1)',    fg: '#dc3545' },
 };
 
 // One key per person who performed an action (used by the export modal)
@@ -478,7 +480,7 @@ const ActivityLogs = () => {
             ))}
           </div>
           <div className="al-seg" role="group" aria-label="Category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['report', 'Reports'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.category === v ? 'on' : ''} onClick={() => setFilter('category', v)} aria-pressed={filters.category === v}>{l}</button>
             ))}
           </div>
@@ -526,6 +528,7 @@ const ActivityLogs = () => {
               <span className="al-mini"><i style={{ background: '#e0a800' }} />{categoryCounts.record} record{categoryCounts.record !== 1 ? 's' : ''}</span>
               <span className="al-mini"><i style={{ background: '#0d6efd' }} />{categoryCounts.event} event{categoryCounts.event !== 1 ? 's' : ''}</span>
               {categoryCounts.community > 0 && <span className="al-mini"><i style={{ background: '#0aa2c0' }} />{categoryCounts.community} community</span>}
+              {categoryCounts.report > 0 && <span className="al-mini"><i style={{ background: '#dc3545' }} />{categoryCounts.report} report{categoryCounts.report !== 1 ? 's' : ''}</span>}
               {categoryCounts.system > 0 && <span className="al-mini"><i style={{ background: '#6b7280' }} />{categoryCounts.system} system</span>}
             </>
           )}
@@ -699,7 +702,7 @@ const ActivityLogs = () => {
 
           <p className="al-msec mt-3"><i className="fas fa-layer-group" />Category</p>
           <div className="al-seg" role="group" aria-label="Export category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['report', 'Reports'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={exportCategory === v ? 'on' : ''} onClick={() => setExportCategory(v)} aria-pressed={exportCategory === v}>{l}</button>
             ))}
           </div>
