@@ -2388,6 +2388,7 @@ const getSelectedPet = () => {
                               name="dosage"
                               value={formData.dosage}
                               onChange={handleChange}
+                              maxLength={20}
                               placeholder="e.g., 10mg"
                               style={{
                                 borderRadius: '8px',
@@ -2580,7 +2581,7 @@ const getSelectedPet = () => {
                               <Col md={12}>
                                 <Form.Group className="mb-3">
                                   <Form.Label style={{ fontWeight: '600', color: '#333333' }}>Microchip Brand</Form.Label>
-                                  <Form.Control type="text" name="microchip_brand" value={formData.microchip_brand} onChange={handleChange} placeholder="e.g., Datamars, Trovan, HomeAgain" style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
+                                  <Form.Control type="text" name="microchip_brand" value={formData.microchip_brand} onChange={handleChange} maxLength={30} placeholder="e.g., Datamars, Trovan, HomeAgain" style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
                                 </Form.Group>
                               </Col>
                             </Row>
@@ -2602,6 +2603,7 @@ const getSelectedPet = () => {
                     name="veterinarian_name"
           value={formData.veterinarian_name}
           onChange={handleChange}
+          maxLength={50}
           placeholder="Dr. Juan Dela Cruz"
           style={{
             borderRadius: '8px',
@@ -2625,9 +2627,9 @@ const getSelectedPet = () => {
           placeholder="0.00"
           step="0.01"
           min="0.01"
-          max="200"
+          max="100"
           disabled={!formData.pet_id}
-          isInvalid={modalMode === 'create' && formData.weight !== '' && (parseFloat(formData.weight) <= 0 || parseFloat(formData.weight) > 200)}
+          isInvalid={modalMode === 'create' && formData.weight !== '' && (parseFloat(formData.weight) <= 0 || parseFloat(formData.weight) > 100)}
           style={{
             borderRadius: '8px',
             padding: '0.75rem',

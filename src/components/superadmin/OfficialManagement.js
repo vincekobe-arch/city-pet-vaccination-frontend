@@ -1079,7 +1079,7 @@ const paginatedOfficials = filteredOfficials.slice(startIdx, endIdx);
                         <Col md={6}>
                           <Form.Label className="mm-label">Specify role <span className="mm-req">*</span></Form.Label>
                           <Form.Control className="mm-input" type="text" name="office_role_custom" value={formData.office_role_custom || ''}
-                            onChange={handleFormChange} placeholder="Enter the role title" disabled={formLoading} />
+                            onChange={handleFormChange} placeholder="Enter the role title" maxLength={30} disabled={formLoading} />
                         </Col>
                       )}
                     </Row>

@@ -55,7 +55,19 @@ const Register = () => {
   const [secondaryEmailChecking, setSecondaryEmailChecking] = useState(false);
   const [secondarySaving, setSecondarySaving]     = useState(false);
   const [registeredToken, setRegisteredToken]     = useState('');
-  const [registeredUser, setRegisteredUser]       = useState(null);
+const [registeredUser, setRegisteredUser]       = useState(null);
+
+const fieldRefs = React.useRef({});
+
+const scrollToField = (name) => {
+  const el = fieldRefs.current[name];
+  if (!el) return;
+  const zoom = 0.75;
+  const rect = el.getBoundingClientRect();
+  const scrollY = window.scrollY + rect.top / zoom - 120;
+  window.scrollTo({ top: scrollY, behavior: 'smooth' });
+  setTimeout(() => el.focus(), 350);
+};
 
   useEffect(() => {
     const handleMouseMove = (e) => setMousePosition({ x: e.clientX, y: e.clientY });
@@ -245,14 +257,76 @@ const Register = () => {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    const emailLower = formData.email.toLowerCase();
-    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(emailLower) || !emailLower.split('@')[1]?.endsWith('.com')) {
-      setEmailError('Email domain must end with .com');
-      return;
-    }
-    setEmailError('');
-    setLoading(true); setError(''); setSuccess('');
+  e.preventDefault();
+
+  // ── Collect all missing / invalid fields in order ──
+  const newFieldErrors = { ...fieldErrors };
+  const newFieldOrder = [
+    'first_name', 'middle_name', 'last_name',
+    'birthdate', 'gender', 'genderOther', 'phone',
+    'username', 'email', 'password', 'confirmPassword',
+  ];
+  let firstError = null;
+
+  const markError = (name, msg) => {
+    newFieldErrors[name] = msg;
+    if (!firstError) firstError = name;
+  };
+
+  // Personal info
+  if (!formData.first_name.trim())  markError('first_name',  'First name is required');
+  if (!formData.last_name.trim())   markError('last_name',   'Last name is required');
+  if (fieldErrors.first_name)       markError('first_name',  fieldErrors.first_name);
+  if (fieldErrors.middle_name)      markError('middle_name', fieldErrors.middle_name);
+  if (fieldErrors.last_name)        markError('last_name',   fieldErrors.last_name);
+  if (fieldErrors.suffix)           markError('suffix',      fieldErrors.suffix);
+
+  if (!formData.birthdate.trim())   markError('birthdate', 'Birthdate is required');
+  else if (fieldErrors.birthdate)   markError('birthdate', fieldErrors.birthdate);
+
+  if (!formData.gender.trim())      markError('gender', 'Gender is required');
+  if (formData.gender === 'Other' && !formData.genderOther.trim())
+                                    markError('genderOther', 'Please specify your gender');
+
+  if (!formData.phone.trim())       markError('phone', 'Phone number is required');
+  else if (!/^9\d{9}$/.test(formData.phone))
+                                    markError('phone', 'Invalid phone number');
+
+  // Account info
+  if (!formData.username.trim())    markError('username', 'Username is required');
+  else if (formData.username.length < 8)
+                                    markError('username', 'Must be at least 8 characters');
+  else if (usernameError === 'taken')
+                                    markError('username', 'Username is already taken');
+  else if (usernameError === 'invalid')
+                                    markError('username', 'Only letters, numbers, and underscores');
+
+  const emailLower = formData.email.toLowerCase();
+  if (!formData.email.trim())       markError('email', 'Email is required');
+  else if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(emailLower) || !emailLower.split('@')[1]?.endsWith('.com'))
+                                    markError('email', 'Email domain must end with .com');
+  else if (emailError)              markError('email', emailError);
+
+  if (!formData.password.trim())    markError('password', 'Password is required');
+  else if (passwordErrors.length > 0)
+                                    markError('password', 'Password does not meet requirements');
+  else if (fieldErrors.password)    markError('password', fieldErrors.password);
+
+  if (!formData.confirmPassword.trim())
+                                    markError('confirmPassword', 'Please confirm your password');
+  else if (formData.confirmPassword !== formData.password)
+                                    markError('confirmPassword', 'Passwords do not match');
+
+  setFieldErrors(newFieldErrors);
+
+  if (firstError) {
+    // For suffix, scroll to last_name since they share a row
+    scrollToField(firstError === 'suffix' ? 'last_name' : firstError);
+    return;
+  }
+
+  setEmailError('');
+  setLoading(true); setError(''); setSuccess('');
 
     try {
       const fullLastName = formData.suffix.trim()
@@ -579,9 +653,10 @@ const handleOtpPaste = (e) => {
                         <Form.Group className="mb-3">
                           <Form.Label style={labelStyle}><i className="fas fa-user me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />First Name <Req /></Form.Label>
                           <Form.Control type="text" name="first_name" value={formData.first_name} onChange={handleChange}
-                            onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onFocus={() => setFocusedField('first_name')} onBlur={(e) => { setFocusedField(null); const v = e.target.value; if (v.endsWith('-')) setFieldErrors(prev => ({ ...prev, first_name: 'Cannot end with a hyphen' })); else if (v.endsWith(' ')) setFieldErrors(prev => ({ ...prev, first_name: 'Cannot end with a space' })); else if (v.endsWith('.')) setFieldErrors(prev => ({ ...prev, first_name: 'Cannot end with a dot' })); }}
-                            placeholder="First name" required disabled={loading} maxLength={30}
-                            style={inputStyle('first_name')} />
+  ref={el => fieldRefs.current['first_name'] = el}
+  onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onFocus={() => setFocusedField('first_name')} onBlur={(e) => { setFocusedField(null); const v = e.target.value; if (v.endsWith('-')) setFieldErrors(prev => ({ ...prev, first_name: 'Cannot end with a hyphen' })); else if (v.endsWith(' ')) setFieldErrors(prev => ({ ...prev, first_name: 'Cannot end with a space' })); else if (v.endsWith('.')) setFieldErrors(prev => ({ ...prev, first_name: 'Cannot end with a dot' })); }}
+  placeholder="First name" required disabled={loading} maxLength={30}
+  style={inputStyle('first_name')} />
                           <FieldError msg={fieldErrors.first_name} />
                         </Form.Group>
                       </Col>
@@ -589,9 +664,10 @@ const handleOtpPaste = (e) => {
                         <Form.Group className="mb-3">
                           <Form.Label style={labelStyle}><i className="fas fa-user me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Middle Name</Form.Label>
                           <Form.Control type="text" name="middle_name" value={formData.middle_name} onChange={handleChange}
-                            onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onFocus={() => setFocusedField('middle_name')} onBlur={(e) => { setFocusedField(null); const v = e.target.value; if (v.endsWith('-')) setFieldErrors(prev => ({ ...prev, middle_name: 'Cannot end with a hyphen' })); else if (v.endsWith(' ')) setFieldErrors(prev => ({ ...prev, middle_name: 'Cannot end with a space' })); else if (v.endsWith('.')) setFieldErrors(prev => ({ ...prev, middle_name: 'Cannot end with a dot' })); }}
-                            placeholder="Optional" disabled={loading} maxLength={30}
-                            style={inputStyle('middle_name')} />
+  ref={el => fieldRefs.current['middle_name'] = el}
+  onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onFocus={() => setFocusedField('middle_name')} onBlur={(e) => { setFocusedField(null); const v = e.target.value; if (v.endsWith('-')) setFieldErrors(prev => ({ ...prev, middle_name: 'Cannot end with a hyphen' })); else if (v.endsWith(' ')) setFieldErrors(prev => ({ ...prev, middle_name: 'Cannot end with a space' })); else if (v.endsWith('.')) setFieldErrors(prev => ({ ...prev, middle_name: 'Cannot end with a dot' })); }}
+  placeholder="Optional" disabled={loading} maxLength={30}
+  style={inputStyle('middle_name')} />
                           <FieldError msg={fieldErrors.middle_name} />
                         </Form.Group>
                       </Col>
@@ -601,9 +677,10 @@ const handleOtpPaste = (e) => {
                           <div style={{ display: 'flex', gap: '0.5rem' }}>
                             <div style={{ flex: 3 }}>
                               <Form.Control type="text" name="last_name" value={formData.last_name} onChange={handleChange}
-                                onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onFocus={() => setFocusedField('last_name')} onBlur={(e) => { setFocusedField(null); const v = e.target.value; if (v.endsWith('-')) setFieldErrors(prev => ({ ...prev, last_name: 'Cannot end with a hyphen' })); else if (v.endsWith(' ')) setFieldErrors(prev => ({ ...prev, last_name: 'Cannot end with a space' })); else if (v.endsWith('.')) setFieldErrors(prev => ({ ...prev, last_name: 'Cannot end with a dot' })); }}
-                                placeholder="Last name" required disabled={loading} maxLength={30}
-                                style={inputStyle('last_name')} />
+  ref={el => fieldRefs.current['last_name'] = el}
+  onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onFocus={() => setFocusedField('last_name')} onBlur={(e) => { setFocusedField(null); const v = e.target.value; if (v.endsWith('-')) setFieldErrors(prev => ({ ...prev, last_name: 'Cannot end with a hyphen' })); else if (v.endsWith(' ')) setFieldErrors(prev => ({ ...prev, last_name: 'Cannot end with a space' })); else if (v.endsWith('.')) setFieldErrors(prev => ({ ...prev, last_name: 'Cannot end with a dot' })); }}
+  placeholder="Last name" required disabled={loading} maxLength={30}
+  style={inputStyle('last_name')} />
                             </div>
                             <div style={{ flex: 1 }}>
                               <Form.Control type="text" name="suffix" value={formData.suffix} onChange={handleChange}
@@ -625,9 +702,10 @@ const handleOtpPaste = (e) => {
                         <Form.Group className="mb-3">
                           <Form.Label style={labelStyle}><i className="fas fa-calendar me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Birthdate <Req /></Form.Label>
                           <Form.Control type="date" name="birthdate" value={formData.birthdate} onChange={handleChange}
-                            onFocus={() => setFocusedField('birthdate')} onBlur={() => setFocusedField(null)}
-                            required disabled={loading} max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().split('T')[0]; })()}
-                            style={{ ...inputStyle('birthdate'), colorScheme:'light' }} />
+  ref={el => fieldRefs.current['birthdate'] = el}
+  onFocus={() => setFocusedField('birthdate')} onBlur={() => setFocusedField(null)}
+  required disabled={loading} max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().split('T')[0]; })()}
+  style={{ ...inputStyle('birthdate'), colorScheme:'light' }} />
                           <FieldError msg={fieldErrors.birthdate} />
                         </Form.Group>
                       </Col>
@@ -635,8 +713,9 @@ const handleOtpPaste = (e) => {
                         <Form.Group className="mb-3">
                           <Form.Label style={labelStyle}><i className="fas fa-venus-mars me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Gender <Req /></Form.Label>
                           <Form.Select name="gender" value={formData.gender} onChange={handleChange}
-                            onFocus={() => setFocusedField('gender')} onBlur={() => setFocusedField(null)}
-                            required disabled={loading} style={inputStyle('gender')}>
+  ref={el => fieldRefs.current['gender'] = el}
+  onFocus={() => setFocusedField('gender')} onBlur={() => setFocusedField(null)}
+  required disabled={loading} style={inputStyle('gender')}>
                             <option value="">Select Gender</option>
                             <option value="Male">Male</option>
                             <option value="Female">Female</option>
@@ -645,21 +724,22 @@ const handleOtpPaste = (e) => {
                           {formData.gender === 'Other' && (
                             <div style={{ marginTop: '0.5rem' }}>
                               <Form.Control
-                                type="text"
-                                name="genderOther"
-                                value={formData.genderOther}
-                                onChange={handleChange}
-                                onFocus={() => setFocusedField('genderOther')}
-                                onBlur={() => {
-                                  setFocusedField(null);
-                                  if (!formData.genderOther.trim())
-                                    setFieldErrors(prev => ({ ...prev, genderOther: 'Please specify your gender' }));
-                                }}
-                                placeholder="Please specify…"
-                                disabled={loading}
-                                maxLength={30}
-                                style={inputStyle('genderOther')}
-                              />
+  type="text"
+  name="genderOther"
+  value={formData.genderOther}
+  onChange={handleChange}
+  ref={el => fieldRefs.current['genderOther'] = el}
+  onFocus={() => setFocusedField('genderOther')}
+  onBlur={() => {
+    setFocusedField(null);
+    if (!formData.genderOther.trim())
+      setFieldErrors(prev => ({ ...prev, genderOther: 'Please specify your gender' }));
+  }}
+  placeholder="Please specify…"
+  disabled={loading}
+  maxLength={30}
+  style={inputStyle('genderOther')}
+/>
                               <FieldError msg={fieldErrors.genderOther} />
                             </div>
                           )}
@@ -680,9 +760,10 @@ const handleOtpPaste = (e) => {
                               +63
                             </span>
                             <Form.Control type="tel" name="phone" value={formData.phone} onChange={handleChange}
-                              onFocus={() => setFocusedField('phone')} onBlur={() => setFocusedField(null)}
-                              onKeyDown={(e) => { if (!/[0-9]/.test(e.key) && !['Backspace','Delete','ArrowLeft','ArrowRight','Tab'].includes(e.key)) e.preventDefault(); }}
-                              placeholder="9123456789" required disabled={loading} maxLength={13}
+  ref={el => fieldRefs.current['phone'] = el}
+  onFocus={() => setFocusedField('phone')} onBlur={() => setFocusedField(null)}
+  onKeyDown={(e) => { if (!/[0-9]/.test(e.key) && !['Backspace','Delete','ArrowLeft','ArrowRight','Tab'].includes(e.key)) e.preventDefault(); }}
+  placeholder="9123456789" required disabled={loading} maxLength={13}
                               style={{
                                 ...inputStyle('phone'),
                                 borderRadius: '0 14px 14px 0',
@@ -710,8 +791,10 @@ const handleOtpPaste = (e) => {
                           <Form.Label style={labelStyle}><i className="fas fa-user-tag me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Username <Req /></Form.Label>
                           <div style={{ position:'relative' }}>
                             <Form.Control type="text" name="username" value={formData.username} onChange={handleChange}
-                              onFocus={() => setFocusedField('username')} onBlur={() => setFocusedField(null)}
-                              placeholder="Min. 8 characters" required disabled={loading} maxLength={30}
+  ref={el => fieldRefs.current['username'] = el}
+  onFocus={() => setFocusedField('username')} onBlur={() => setFocusedField(null)}
+  onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[^a-zA-Z0-9_]/.test(t)) e.preventDefault(); }}
+  placeholder="Min. 8 characters" required disabled={loading} maxLength={30}
                               style={{
                                 ...inputStyle('username'), paddingRight:'3rem',
                                 border: usernameError === 'taken'   ? '2px solid #ef4444'
@@ -743,8 +826,9 @@ const handleOtpPaste = (e) => {
                           <Form.Label style={labelStyle}><i className="fas fa-envelope me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Email Address <Req /></Form.Label>
                           <div style={{ position:'relative' }}>
                             <Form.Control type="email" name="email" value={formData.email} onChange={handleChange}
-                              onFocus={() => setFocusedField('email')} onBlur={() => setFocusedField(null)}
-                              placeholder="yourname@gmail.com" required disabled={loading}
+  ref={el => fieldRefs.current['email'] = el}
+  onFocus={() => setFocusedField('email')} onBlur={() => setFocusedField(null)}
+  placeholder="yourname@gmail.com" required disabled={loading}
                               style={{
                                 ...inputStyle('email'), paddingRight:'3rem',
                                 border: emailError ? '2px solid #ef4444'
@@ -775,11 +859,12 @@ const handleOtpPaste = (e) => {
                           <Form.Label style={labelStyle}><i className="fas fa-lock me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Password <Req /></Form.Label>
                           <div style={{ position:'relative' }}>
                             <Form.Control
-                              type={showPassword ? 'text' : 'password'}
-                              name="password" value={formData.password} onChange={handleChange}
-                              onFocus={() => setFocusedField('password')} onBlur={() => setFocusedField(null)}
-                              placeholder="Create a strong password" required disabled={loading} maxLength={64}
-              style={{ ...inputStyle('password'), paddingRight:'3rem' }} />
+  type={showPassword ? 'text' : 'password'}
+  name="password" value={formData.password} onChange={handleChange}
+  ref={el => fieldRefs.current['password'] = el}
+  onFocus={() => setFocusedField('password')} onBlur={() => setFocusedField(null)}
+  placeholder="Create a strong password" required disabled={loading} maxLength={64}
+  style={{ ...inputStyle('password'), paddingRight:'3rem' }} />
                             <EyeToggle show={showPassword} onToggle={() => !loading && setShowPassword(p => !p)} disabled={loading} />
                           </div>
                           <FieldError msg={fieldErrors.password} />
@@ -817,10 +902,11 @@ const handleOtpPaste = (e) => {
                           <Form.Label style={labelStyle}><i className="fas fa-lock me-2" style={{ color:'#ffc107', fontSize:'0.8rem' }} />Confirm Password <Req /></Form.Label>
                           <div style={{ position:'relative' }}>
                             <Form.Control
-                              type={showConfirmPassword ? 'text' : 'password'}
-                              name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
-                              onFocus={() => setFocusedField('confirmPassword')} onBlur={() => setFocusedField(null)}
-                              placeholder="Repeat your password" required disabled={loading} maxLength={64}
+  type={showConfirmPassword ? 'text' : 'password'}
+  name="confirmPassword" value={formData.confirmPassword} onChange={handleChange}
+  ref={el => fieldRefs.current['confirmPassword'] = el}
+  onFocus={() => setFocusedField('confirmPassword')} onBlur={() => setFocusedField(null)}
+  placeholder="Repeat your password" required disabled={loading} maxLength={64}
                               style={{
                                 ...inputStyle('confirmPassword'), paddingRight:'3rem',
                                 border: fieldErrors.confirmPassword ? '2px solid #ef4444'
@@ -838,20 +924,20 @@ const handleOtpPaste = (e) => {
 
                     {/* Submit */}
                     <div className="text-center mt-3">
-                      <Button type="submit" disabled={loading || !isFormValid()} size="lg" className="border-0"
-                        style={{
-                          height:'54px', minWidth:'240px', borderRadius:'16px',
-                          background: loading || !isFormValid() ? '#d1d5db' : 'linear-gradient(135deg,#ffc107 0%,#ffb300 100%)',
-                          color:'#000', fontWeight:'700', fontSize:'1rem',
-                          boxShadow: loading || !isFormValid() ? 'none' : '0 8px 24px rgba(255,193,7,0.4)',
-                          transition:'all 0.3s',
-                        }}
-                        onMouseOver={e => { if (!loading && isFormValid()) { e.currentTarget.style.transform='translateY(-2px)'; e.currentTarget.style.boxShadow='0 12px 32px rgba(255,193,7,0.6)'; } }}
-                        onMouseOut={e  => { e.currentTarget.style.transform='translateY(0)'; e.currentTarget.style.boxShadow='0 8px 24px rgba(255,193,7,0.4)'; }}>
-                        {loading
-                          ? <WaveDots color="#666" />
-                          : <><i className="fas fa-envelope me-2" />Send Verification Code</>}
-                      </Button>
+                      <Button type="submit" disabled={loading} size="lg" className="border-0"
+                      style={{
+                        height:'54px', minWidth:'240px', borderRadius:'16px',
+                        background: loading ? '#d1d5db' : 'linear-gradient(135deg,#ffc107 0%,#ffb300 100%)',
+                        color:'#000', fontWeight:'700', fontSize:'1rem',
+                        boxShadow: loading ? 'none' : '0 8px 24px rgba(255,193,7,0.4)',
+                        transition:'all 0.3s',
+                      }}
+                      onMouseOver={e => { if (!loading) { e.currentTarget.style.transform='translateY(-2px)'; e.currentTarget.style.boxShadow='0 12px 32px rgba(255,193,7,0.6)'; } }}
+                      onMouseOut={e  => { e.currentTarget.style.transform='translateY(0)'; e.currentTarget.style.boxShadow='0 8px 24px rgba(255,193,7,0.4)'; }}>
+                      {loading
+                        ? <WaveDots color="#666" />
+                        : <><i className="fas fa-envelope me-2" />Send Verification Code</>}
+                    </Button>
                     </div>
 
                     <hr style={{ margin:'1.75rem 0', opacity:0.12 }} />

@@ -1940,7 +1940,7 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
                         <Col md={12}>
                           <Form.Group className="mb-3">
                             <Form.Label style={{ fontWeight: '600', color: '#333333' }}>Dosage</Form.Label>
-                            <Form.Control type="text" name="dosage" value={formData.dosage} onChange={handleChange} placeholder="e.g., 10mg" style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
+                            <Form.Control type="text" name="dosage" value={formData.dosage} onChange={handleChange} maxLength={20} placeholder="e.g., 10mg" style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
                           </Form.Group>
                         </Col>
                       </Row>
@@ -2048,7 +2048,7 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
                         <Col md={12}>
                           <Form.Group className="mb-3">
                             <Form.Label style={{ fontWeight: '600', color: '#333333' }}>Microchip Brand <span style={{ color: '#dc3545' }}>*</span></Form.Label>
-                            <Form.Control type="text" name="microchip_brand" value={formData.microchip_brand} onChange={handleChange} placeholder="e.g., Datamars, Trovan, HomeAgain" required style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
+                            <Form.Control type="text" name="microchip_brand" value={formData.microchip_brand} onChange={handleChange} maxLength={30} placeholder="e.g., Datamars, Trovan, HomeAgain" required style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
                           </Form.Group>
                         </Col>
                       </Row>
@@ -2060,7 +2060,7 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
                     <Col md={6}>
                       <Form.Group className="mb-3">
                         <Form.Label style={{ fontWeight: '600', color: '#333333' }}>Veterinarian Name <span style={{ color: '#dc3545' }}>*</span></Form.Label>
-                        <Form.Control type="text" name="veterinarian_name" value={formData.veterinarian_name} onChange={handleChange} placeholder="Dr. Juan Dela Cruz" style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
+                        <Form.Control type="text" name="veterinarian_name" value={formData.veterinarian_name} onChange={handleChange} maxLength={50} placeholder="Dr. Juan Dela Cruz" style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }} />
                       </Form.Group>
                     </Col>
                     <Col md={6}>
@@ -2070,12 +2070,12 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
                         </Form.Label>
                         <Form.Control
                           type="number" name="weight" value={formData.weight} onChange={handleChange}
-                          placeholder="0.00" step="0.01" min="0.01" max="200" disabled={!formData.pet_id}
+                          placeholder="0.00" step="0.01" min="0.01" max="100" disabled={!formData.pet_id}
                           onKeyDown={e => { if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault(); }}
-                          isInvalid={modalMode === 'create' && formData.weight !== '' && (parseFloat(formData.weight) <= 0 || parseFloat(formData.weight) > 200)}
+                          isInvalid={modalMode === 'create' && formData.weight !== '' && (parseFloat(formData.weight) <= 0 || parseFloat(formData.weight) > 100)}
                           style={{
                             borderRadius: '8px', padding: '0.75rem',
-                            border: `2px solid ${modalMode === 'create' && formData.weight !== '' && (parseFloat(formData.weight) <= 0 || parseFloat(formData.weight) > 200) ? '#dc3545' : '#dee2e6'}`
+                            border: `2px solid ${modalMode === 'create' && formData.weight !== '' && (parseFloat(formData.weight) <= 0 || parseFloat(formData.weight) > 100) ? '#dc3545' : '#dee2e6'}`
                           }}
                         />
                         {modalMode === 'create' && formData.pet_id && (

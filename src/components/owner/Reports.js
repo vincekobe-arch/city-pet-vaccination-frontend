@@ -1642,8 +1642,8 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
           </div>
           {canSubmit && reports.length > 0 && (
             <button type="button" className="rp-btn primary lg mobile-register-btn" onClick={handleOpenSubmitModal}>
-              <i className="fas fa-plus" /><span className="btn-label">Submit report</span>
-            </button>
+  <i className="fas fa-plus" />Submit report
+</button>
           )}
         </div>
 
@@ -1858,8 +1858,8 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                 <p className="rp-sub mt-1">Lost pets reported by the community. If you see one, contact the owner using the number on the post.</p>
               </div>
               <button type="button" className="rp-btn purple lg mobile-register-btn" onClick={openLostPetForm}>
-                <i className="fas fa-bullhorn" /><span className="btn-label">Post a lost pet</span>
-              </button>
+  <i className="fas fa-bullhorn" />Post a lost pet
+</button>
             </div>
 
             <div className="lf-tools">
@@ -2288,7 +2288,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                     </div>
                   ) : (
                     <Form.Control className="rm-input" type="text" name="address" value={formData.address}
-                      onChange={handleFormChange} placeholder="House no., street, purok / sitio…" required disabled={submitLoading} />
+                      onChange={handleFormChange} placeholder="House no., street, purok / sitio…" required disabled={submitLoading} readOnly />
                   )}
                 </Col>
                 {isLostForm && (
@@ -2305,7 +2305,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
             <div className="rm-section">
               <div className="rm-section-title"><i className="fas fa-align-left" />{isLostForm ? <>Description <span className="rm-req">*</span></> : 'Details'}</div>
               <Form.Control className="rm-input" as="textarea" rows={3} name="description" value={formData.description}
-                maxLength={isLostForm ? 1000 : undefined}
+                maxLength={50}
                 onChange={handleFormChange}
                 placeholder={isLostForm
                   ? 'Size, collar, marks, behavior, how it got lost, and anything that helps people recognize your pet.'

@@ -1514,7 +1514,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
                 <Col md={12}>
                   <Form.Label className="rm-label">Address <span className="rm-req">*</span></Form.Label>
                   <Form.Control className="rm-input" type="text" name="address" value={formData.address}
-                    onChange={handleFormChange} placeholder="House no., street, purok / sitio…" required disabled={submitLoading} />
+                    onChange={handleFormChange} placeholder="House no., street, purok / sitio…" required disabled={submitLoading} readOnly />
                 </Col>
               </Row>
             </div>
@@ -1523,7 +1523,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
             <div className="rm-section">
               <div className="rm-section-title"><i className="fas fa-align-left" />Case details</div>
               <Form.Control className="rm-input" as="textarea" rows={3} name="description" value={formData.description}
-                onChange={handleFormChange} placeholder="Describe the animal, symptoms observed, date of exposure, patient info (if any)…" disabled={submitLoading} />
+                onChange={handleFormChange} placeholder="Describe the animal, symptoms observed, date of exposure, patient info (if any)…" maxLength={50} disabled={submitLoading} />
             </div>
 
             {/* Photos */}
@@ -1712,7 +1712,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
                     <Form.Label className="rm-label">Address <span className="rm-req">*</span></Form.Label>
                     <Form.Control className="rm-input" type="text" value={editData.address}
                       onChange={e => setEditData(prev => ({ ...prev, address: e.target.value }))}
-                      placeholder="House no., street, purok / sitio…" required disabled={editLoading} />
+                      placeholder="House no., street, purok / sitio…" required disabled={editLoading} readOnly />
                   </Col>
                 </Row>
               </div>
@@ -1722,7 +1722,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
                 <Form.Control className="rm-input" as="textarea" rows={3} value={editData.description}
                   onChange={e => setEditData(prev => ({ ...prev, description: e.target.value }))}
                   placeholder="Describe the animal, symptoms observed, date of exposure, patient info (if any)…"
-                  disabled={editLoading} />
+                  maxLength={50} disabled={editLoading} />
               </div>
 
               {reportToEdit?.latitude && reportToEdit?.longitude && (

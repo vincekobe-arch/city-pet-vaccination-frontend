@@ -1158,7 +1158,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
             <Row className="g-3">
               <Col xs={12}>
                 <Form.Label className="rm-label">Item name <span className="rm-req">*</span></Form.Label>
-                <Form.Control className="rm-input" value={addForm.item_name} onChange={e => setAddForm(f => ({ ...f, item_name: e.target.value }))}
+                <Form.Control className="rm-input" maxLength={20} value={addForm.item_name} onChange={e => setAddForm(f => ({ ...f, item_name: e.target.value }))}
                   placeholder="e.g. Drontal Plus Dog" disabled={addLoading} />
               </Col>
               <Col xs={6}>

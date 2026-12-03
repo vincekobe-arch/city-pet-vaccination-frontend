@@ -2402,7 +2402,7 @@ const matchArchive = true;
               <Col md={12}>
                 <Form.Label className="mm-label">Address <span className="mm-req">*</span></Form.Label>
                 <Form.Control className="mm-input" type="text" placeholder="House no., street, purok / sitio…" value={generateForm.address} disabled={generateLoading}
-                  onChange={e => setGenerateForm(f => ({ ...f, address: e.target.value }))} />
+                  onChange={e => setGenerateForm(f => ({ ...f, address: e.target.value }))} readOnly />
               </Col>
             </Row>
           </div>
@@ -2412,12 +2412,12 @@ const matchArchive = true;
             <Row className="g-3">
               <Col md={12}>
                 <Form.Label className="mm-label">Reporter name <span className="mm-req">*</span></Form.Label>
-                <Form.Control className="mm-input" type="text" placeholder="Full name of the reporter…" value={generateForm.reporter_name} disabled={generateLoading}
+                <Form.Control className="mm-input" type="text" placeholder="Full name of the reporter…" value={generateForm.reporter_name} maxLength={50} disabled={generateLoading}
                   onChange={e => setGenerateForm(f => ({ ...f, reporter_name: e.target.value }))} />
               </Col>
               <Col md={12}>
                 <Form.Label className="mm-label">Description <span className="mm-opt">optional</span></Form.Label>
-                <Form.Control className="mm-input" as="textarea" rows={3} placeholder="Describe the case…" value={generateForm.description} disabled={generateLoading}
+                <Form.Control className="mm-input" as="textarea" rows={3} placeholder="Describe the case…" value={generateForm.description} maxLength={50} disabled={generateLoading}
                   onChange={e => setGenerateForm(f => ({ ...f, description: e.target.value }))} style={{ resize: 'none' }} />
               </Col>
             </Row>
@@ -2459,7 +2459,7 @@ const matchArchive = true;
             <Row className="g-3">
               <Col md={7}>
                 <Form.Label className="mm-label">Owner's name <span className="mm-req">*</span></Form.Label>
-                <Form.Control className="mm-input" maxLength={150} placeholder="Full name of the owner…" value={lostForm.owner_name} disabled={lostSaving}
+                <Form.Control className="mm-input" maxLength={20} placeholder="Full name of the owner…" value={lostForm.owner_name} disabled={lostSaving}
                   onChange={e => setLostField('owner_name', e.target.value)} />
               </Col>
               <Col md={5}>
@@ -2485,7 +2485,7 @@ const matchArchive = true;
             <Row className="g-3">
               <Col md={6}>
                 <Form.Label className="mm-label">Pet's name <span className="mm-req">*</span></Form.Label>
-                <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Bantay" value={lostForm.pet_name} disabled={lostSaving}
+                <Form.Control className="mm-input" maxLength={20} placeholder="e.g. Bantay" value={lostForm.pet_name} disabled={lostSaving}
                   onChange={e => setLostField('pet_name', e.target.value)} />
               </Col>
               {lostForm.species === 'other' ? (
@@ -2520,7 +2520,7 @@ const matchArchive = true;
               )}
               <Col md={lostForm.species === 'other' ? 6 : 12}>
                 <Form.Label className="mm-label">Color <span className="mm-req">*</span></Form.Label>
-                <Form.Control className="mm-input" maxLength={100} placeholder="e.g. Brown with white chest" value={lostForm.color} disabled={lostSaving}
+                <Form.Control className="mm-input" maxLength={50} placeholder="e.g. Brown with white chest" value={lostForm.color} disabled={lostSaving}
                   onChange={e => setLostField('color', e.target.value)} />
               </Col>
             </Row>
@@ -2575,7 +2575,7 @@ const matchArchive = true;
 
           <div className="mm-section">
             <div className="mm-section-title"><i className="fas fa-align-left" />Description <span className="mm-req">*</span></div>
-            <Form.Control className="mm-input" as="textarea" rows={3} maxLength={1000} style={{ resize: 'none' }} disabled={lostSaving}
+            <Form.Control className="mm-input" as="textarea" rows={3} maxLength={50} style={{ resize: 'none' }} disabled={lostSaving}
               placeholder="Size, collar, marks, behavior, and anything that helps people recognize the pet."
               value={lostForm.description} onChange={e => setLostField('description', e.target.value)} />
           </div>

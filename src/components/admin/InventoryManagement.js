@@ -1263,7 +1263,7 @@ const handleDeleteClick = (item) => {
             <Row className="g-3">
               <Col xs={12}>
                 <Form.Label className="rm-label">Item name <span className="rm-req">*</span></Form.Label>
-                <Form.Control className="rm-input" value={addForm.item_name} onChange={e => setAddForm(f => ({ ...f, item_name: e.target.value }))}
+                <Form.Control className="rm-input" maxLength={20} value={addForm.item_name} onChange={e => setAddForm(f => ({ ...f, item_name: e.target.value }))}
                   placeholder="e.g. Rabies Vaccine" disabled={addLoading} />
               </Col>
               <Col xs={6}>
@@ -1337,7 +1337,7 @@ const handleDeleteClick = (item) => {
                     <Form.Label className="rm-label">Batch no. <span className="rm-req">*</span></Form.Label>
                     <Form.Control className={`rm-input rm-mono${batchNoError ? ' bad' : ''}`} value={restockBatchNo}
                       onChange={e => { setRestockBatchNo(e.target.value); setBatchNoError(''); }}
-                      placeholder="BCH-2026-001" disabled={restockLoading} />
+                      placeholder="BCH-2026-001" maxLength={20} disabled={restockLoading} />
                     {batchNoError && <div className="rm-hint bad"><i className="fas fa-times-circle" />{batchNoError}</div>}
                   </Col>
                   <Col xs={6}>
@@ -1628,7 +1628,7 @@ const handleDeleteClick = (item) => {
                 <Row className="g-3">
                   <Col xs={12}>
                     <Form.Label className="rm-label">Item name <span className="rm-req">*</span></Form.Label>
-                    <Form.Control className="rm-input" value={editItemForm.item_name} disabled={editItemLoading}
+                    <Form.Control className="rm-input" maxLength={20} value={editItemForm.item_name} disabled={editItemLoading}
                       onChange={e => setEditItemForm(f => ({ ...f, item_name: e.target.value }))} />
                   </Col>
                   <Col xs={6}>

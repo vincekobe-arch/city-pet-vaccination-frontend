@@ -1711,7 +1711,7 @@ const handleRegisterPet = async (e) => {
               <Form.Group className="mb-3">
                 <Form.Label className="pm-label">Pet name <span className="pm-req">*</span></Form.Label>
                 <Form.Control className="pm-input" type="text" name="name" value={registerFormData.name}
-                  onChange={handleRegisterFormChange} placeholder="e.g. Bantay" required disabled={registerLoading} />
+                  onChange={handleRegisterFormChange} placeholder="e.g. Bantay" maxLength={20} required disabled={registerLoading} />
               </Form.Group>
 
               <Form.Group className="mb-3">
@@ -1769,7 +1769,7 @@ const handleRegisterPet = async (e) => {
                   <Form.Label className="pm-label">Weight</Form.Label>
                   <div className="pm-suffix">
                     <Form.Control className="pm-input" type="number" name="weight" value={registerFormData.weight}
-                      onChange={handleRegisterFormChange} placeholder="0.00" step="0.01" min="0" disabled={registerLoading} />
+                      onChange={handleRegisterFormChange} placeholder="0.00" step="0.01" min="0" max={100} disabled={registerLoading} />
                     <span>kg</span>
                   </div>
                 </Col>
@@ -1805,7 +1805,7 @@ const handleRegisterPet = async (e) => {
             <div className="pm-section mb-0">
               <div className="pm-section-title"><i className="fas fa-notes-medical" />Special notes</div>
               <Form.Control className="pm-input" as="textarea" rows={3} name="special_notes" value={registerFormData.special_notes}
-                onChange={handleRegisterFormChange} disabled={registerLoading}
+                onChange={handleRegisterFormChange} disabled={registerLoading} maxLength={50}
                 placeholder="Medical conditions, allergies, behavior, or anything the vet should know…" />
             </div>
           </Modal.Body>
@@ -1988,7 +1988,7 @@ const handleRegisterPet = async (e) => {
                 <Col md={6}>
                   <Form.Label className="pm-label">Pet name <span className="pm-req">*</span></Form.Label>
                   <Form.Control className="pm-input" type="text" name="name" value={editFormData.name}
-                    onChange={handleEditFormChange} required disabled={updateLoading || editLocks.name} />
+                    onChange={handleEditFormChange} maxLength={20} required disabled={updateLoading || editLocks.name} />
                   {editLocks.name && (
                     <div className="pm-hint"><i className="fas fa-lock" />Can't be changed once the pet has health records.</div>
                   )}
@@ -2010,7 +2010,7 @@ const handleRegisterPet = async (e) => {
                   <Form.Label className="pm-label">Weight</Form.Label>
                   <div className="pm-suffix">
                     <Form.Control className="pm-input" type="number" name="weight" value={editFormData.weight}
-                      onChange={handleEditFormChange} step="0.01" min="0" disabled={updateLoading} />
+                      onChange={handleEditFormChange} step="0.01" min="0" max={100} disabled={updateLoading} />
                     <span>kg</span>
                   </div>
                 </Col>
@@ -2050,7 +2050,7 @@ const handleRegisterPet = async (e) => {
             <div className="pm-section mb-0">
               <div className="pm-section-title"><i className="fas fa-notes-medical" />Special notes</div>
               <Form.Control className="pm-input" as="textarea" rows={3} name="special_notes" value={editFormData.special_notes}
-                onChange={handleEditFormChange} disabled={updateLoading}
+                onChange={handleEditFormChange} disabled={updateLoading} maxLength={50}
                 placeholder="Medical conditions, allergies, behavior, or anything the vet should know…" />
             </div>
           </Modal.Body>

@@ -1771,18 +1771,18 @@ const [showRestoreModal, setShowRestoreModal] = useState(false);
                         <Form.Label className="mm-label">Clinic name <span className="mm-req">*</span></Form.Label>
                         <Form.Control className="mm-input" type="text" name="clinic_name" value={formData.clinic_name}
                           onChange={isAdd ? handleClinicNameChange : handleFormChange} required disabled={formLoading}
-                          placeholder="e.g. Pawsome Veterinary Clinic" />
+                          maxLength={50} placeholder="e.g. Pawsome Veterinary Clinic" />
                       </Col>
                       <Col md={5}>
                         <Form.Label className="mm-label">Owner / veterinarian <span className="mm-req">*</span></Form.Label>
                         <Form.Control className="mm-input" type="text" name="owner_name" value={formData.owner_name}
                           onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }} onChange={handleFormChange} required disabled={formLoading}
-                          placeholder="Full name" />
+                          maxLength={50} placeholder="Full name" />
                       </Col>
                       <Col md={6}>
                         <Form.Label className="mm-label">License number</Form.Label>
                         <Form.Control className="mm-input" type="text" name="license_number" value={formData.license_number}
-                          onChange={handleFormChange} disabled={formLoading} placeholder="e.g. PRC-VET-12345" />
+                          onChange={handleFormChange} disabled={formLoading} maxLength={20} placeholder="e.g. PRC-VET-12345" />
                       </Col>
                       <Col md={6}>
                         <Form.Label className="mm-label">Specialization</Form.Label>
@@ -1838,7 +1838,7 @@ const [showRestoreModal, setShowRestoreModal] = useState(false);
                     )}
                     <Form.Label className="mm-label mt-3">Address</Form.Label>
                     <Form.Control className="mm-input" type="text" name="address" value={formData.address}
-                      onChange={handleFormChange} disabled={formLoading} placeholder="Street, barangay, city" />
+                      onChange={handleFormChange} disabled={formLoading} readOnly placeholder="Street, barangay, city" />
                   </div>
 
                   {isAdd && (
@@ -1846,7 +1846,7 @@ const [showRestoreModal, setShowRestoreModal] = useState(false);
                       <div className="mm-section-title"><i className="fas fa-user-lock" />Account</div>
                       <Form.Label className="mm-label">Username <span className="mm-req">*</span></Form.Label>
                       <Form.Control className="mm-input mm-mono" type="text" name="username" value={formData.username}
-                        onChange={handleFormChange} required disabled={formLoading} placeholder="Auto-generated from clinic name" />
+                        onChange={handleFormChange} required disabled={formLoading} maxLength={30} placeholder="Auto-generated from clinic name" />
                       <div className="mm-hint"><i className="fas fa-magic" />Auto-generated — you may edit it if needed.</div>
                     </div>
                   )}
