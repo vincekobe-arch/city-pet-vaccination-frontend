@@ -311,7 +311,7 @@ const [pendingSubmitEvent, setPendingSubmitEvent] = useState(null);
     .rx-zoom-modal { zoom: 0.75; }
     @media (min-width: 1600px) { .rx-zoom-modal { zoom: 0.9; } }
     @media (min-width: 1920px) { .rx-zoom-modal { zoom: 1; } }
-    .rx-backdrop-top { z-index: 100000 !important; }
+    .rx-backdrop-top { z-index: 1060 !important; }
     .rx-modal { max-width: 720px; }
     .rx-small { max-width: 440px; }
     .rx-small.wide { max-width: 540px; }
