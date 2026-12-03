@@ -143,7 +143,7 @@ function AppLayout({ user, onLogout, darkMode, setDarkMode, handleLogin }) {
 }
 // Route guard: not logged in → 404, logged in with another role → 403
 const guard = (user, roles, element) => {
-  if (!user) return <NotFound />;
+  if (!user) return <Navigate to="/login" replace />;
   const allowed = Array.isArray(roles) ? roles : [roles];
   return allowed.includes(user.role) ? element : <Forbidden />;
 };
@@ -269,10 +269,14 @@ function App() {
 
   const handleLogout = () => {
     removeAuth();
-    // Go to the login page so a logged-out user doesn't land on a 404
-    window.history.replaceState(null, '', '/login');
     setUser(null);
     setTimeKey(k => k + 1);
+    window.history.replaceState(null, '', '/login');
+    // Clear all history entries so the back button can't navigate to protected pages
+    window.onpopstate = () => {
+      window.history.replaceState(null, '', '/login');
+      window.onpopstate = null;
+    };
   };
 
 

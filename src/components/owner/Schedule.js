@@ -731,6 +731,13 @@ setMicrochipSchedules(upcomingMicrochips);
           reason: `Must be at least 2 weeks old (currently ${age.weeks} weeks old)` 
         };
       }
+    } else if (scheduleType === 'microchip') {
+      if (age.months < 3) {
+        return { 
+          meets: false, 
+          reason: `Must be at least 3 months old (currently ${age.months} months old)` 
+        };
+      }
     } else if (scheduleType === 'sterilization') {
       if (age.months < 6) {
         return { 
@@ -1957,7 +1964,7 @@ const getVaccineDetails = (schedule) => {
           <div className="ev-age-grid">
             {[
               { type: 'vaccination', age: '3 months' },
-              { type: 'deworming', age: '2 weeks' },
+              { type: 'microchip', age: '3 months' },
               { type: 'sterilization', age: '6 months' },
             ].map(r => (
               <div key={r.type} className="ev-age" style={{ '--c': typeMeta(r.type).color }}>
