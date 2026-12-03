@@ -1178,6 +1178,16 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
           return;
         }
       }
+      // Capacity validation for types that require it
+      if (['seminar', 'sterilization', 'other'].includes(formData.schedule_type)) {
+        const cap = parseInt(formData.max_capacity);
+        if (!formData.max_capacity || isNaN(cap) || cap < 20 || cap > 1000) {
+          setError('Max capacity must be between 20 and 1,000.');
+          setFormLoading(false);
+          return;
+        }
+      }
+
       if (formData.schedule_type === 'vaccination') {
         const hasInvalidLimits = Object.values(formData.vaccination_types).some(
           limit => !limit || parseInt(limit) <= 0
@@ -2104,12 +2114,27 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                           type="number"
                           name="max_capacity"
                           value={formData.max_capacity}
-                          onChange={handleChange}
-                          placeholder="Required"
-                          min="1"
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === '' || (parseInt(val) >= 1 && parseInt(val) <= 1000)) {
+                              handleChange(e);
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const val = parseInt(e.target.value);
+                            if (!isNaN(val) && val < 20) {
+                              setFormData(prev => ({ ...prev, max_capacity: '20' }));
+                            } else if (!isNaN(val) && val > 1000) {
+                              setFormData(prev => ({ ...prev, max_capacity: '1000' }));
+                            }
+                          }}
+                          placeholder="Min 20, Max 1000"
+                          min="20"
+                          max="1000"
                           required
                           style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }}
                         />
+                        <Form.Text className="text-muted">Between 20 and 1,000 attendees</Form.Text>
                       </Form.Group>
                     </Col>
                   )}
@@ -2638,14 +2663,25 @@ return (
     )) ||
     (formData.schedule_type === 'sterilization' && (
       formData.sterilization_species.length === 0 ||
-      !formData.max_capacity
+      !formData.max_capacity ||
+      parseInt(formData.max_capacity) < 20 ||
+      parseInt(formData.max_capacity) > 1000
     )) ||
-    (formData.schedule_type === 'seminar' && !formData.max_capacity) ||
+    (formData.schedule_type === 'seminar' && (
+      !formData.max_capacity ||
+      parseInt(formData.max_capacity) < 20 ||
+      parseInt(formData.max_capacity) > 1000
+    )) ||
     (formData.schedule_type === 'microchip' && (
       formData.pet_types_allowed.length === 0 ||
       !formData.max_capacity
     )) ||
-    (formData.schedule_type === 'other' && !formData.other_event_type?.trim())
+    (formData.schedule_type === 'other' && (
+      !formData.other_event_type?.trim() ||
+      !formData.max_capacity ||
+      parseInt(formData.max_capacity) < 20 ||
+      parseInt(formData.max_capacity) > 1000
+    ))
   }
   onClick={(e) => {
     e.preventDefault();

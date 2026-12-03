@@ -711,10 +711,7 @@ setMicrochipSchedules(upcomingMicrochips);
   const meetsAgeRequirement = (pet, scheduleType) => {
     const age = calculatePetAge(pet.birth_date);
     if (!age) {
-      return { 
-        meets: false, 
-        reason: 'Birth date is required to verify age eligibility' 
-      };
+      return { meets: true, reason: null };
     }
     
     if (scheduleType === 'vaccination') {
@@ -2374,8 +2371,11 @@ const getVaccineDetails = (schedule) => {
                     onChange={(e) => handlePetSelection(pet.id, e.target.checked)} />
                 </div>
                 {!age.meets && (
-                  <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />{age.reason}</div>
-                )}
+                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />{age.reason}</div>
+              )}
+              {age.meets && !pet.birth_date && (scheduleType === 'sterilization' || scheduleType === 'deworming') && (
+                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />No birth date recorded. Please ensure your pet meets the minimum age: {scheduleType === 'sterilization' ? '6 months' : '2 weeks'} old.</div>
+              )}
               </label>
             );
           };
