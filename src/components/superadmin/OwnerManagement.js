@@ -890,7 +890,7 @@ const SuperAdminOwnerManagement = () => {
                             <div className="cm-avatar">{initials}</div>
                             <div style={{ minWidth: 0 }}>
                               <div className="cm-strong cm-ellipsis" title={`${firstName} ${lastName}`}>{firstName} {lastName}</div>
-                              <div className="cm-muted text-capitalize">{owner.gender || '—'}</div>
+                              <div className="cm-muted text-capitalize">{owner.po_gender || owner.gender || '—'}</div>
                             </div>
                           </div>
                         </td>
@@ -990,7 +990,7 @@ const SuperAdminOwnerManagement = () => {
           const login = lastLoginInfo(o.last_login);
           const info = [
             { icon: 'fa-at', label: 'Username', value: o.username || '—' },
-            { icon: 'fa-venus-mars', label: 'Gender', value: <span className="text-capitalize">{o.gender || 'Not provided'}</span> },
+            { icon: 'fa-venus-mars', label: 'Gender', value: <span className="text-capitalize">{o.po_gender || o.gender || 'Not provided'}</span> },
             { icon: 'fa-envelope', label: 'Email', value: o.email || 'Not provided' },
             { icon: 'fa-phone-alt', label: 'Phone', value: o.po_phone || o.phone || 'Not provided' },
             { icon: 'fa-home', label: 'Address', value: o.po_address || o.address || 'Not provided', wide: true },
@@ -1104,7 +1104,6 @@ const SuperAdminOwnerManagement = () => {
         const images = [
           { label: 'ID front', src: toImgSrc(v.valid_id_front) },
           { label: 'ID back', src: toImgSrc(v.valid_id_back) },
-          { label: 'Selfie with ID', src: toImgSrc(v.selfie_with_id) },
         ];
         return (
           <>
@@ -1138,7 +1137,7 @@ const SuperAdminOwnerManagement = () => {
               </div>
 
               <div className="om-section-title mt-4"><i className="fas fa-images" />Uploaded photos</div>
-              <div className="om-ids">
+              <div className="om-ids" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
                 {images.map(({ label, src }) => (
                   <div key={label}>
                     <div className="om-info-label mb-1">{label}</div>
