@@ -405,14 +405,14 @@ const ActivityLogs = () => {
     /* fixed columns so long names/details cut off with … instead of pushing Status off screen */
     .al-table { table-layout: fixed; }
     .al-table th.c-date { width: 130px; }
-    .al-table th.c-by { width: 26%; }
+    .al-table th.c-by { width: 35%; }
     .al-table th.c-status { width: 100px; }
     .al-table td > div, .al-user > div { min-width: 0; }
     .al-ellipsis { max-width: 100%; }
     .al-table td > .d-flex > div:last-child { flex: 1; }
     @media (max-width: 1199px) and (min-width: 769px) {
       .al-hide-lt { display: none; }
-      .al-table th.c-by { width: 32%; }
+      .al-table th.c-by { width: 38%; }
     }
     @media (max-width: 768px) {
       .al-table { table-layout: auto; }
