@@ -530,21 +530,24 @@ const EditProfile = ({ darkMode }) => {
                     <label className="ep-label" htmlFor="ep-first">First name{canEditProfile && <span className="req">*</span>}</label>
                     <input id="ep-first" className={fieldClass('first_name')} type="text" name="first_name" value={formData.first_name}
                       onChange={handleChange} onKeyDown={blockDigits} onBlur={handleNameBlur('first_name')}
-                      placeholder="First name" disabled={loading || profileFieldsDisabled} maxLength={30} />
+onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[0-9]/.test(t)) e.preventDefault(); }}
+placeholder="First name" disabled={loading || profileFieldsDisabled} maxLength={30} />
                     <FieldError msg={fieldErrors.first_name} />
                   </Col>
                   <Col xs={12} md={4}>
                     <label className="ep-label" htmlFor="ep-middle">Middle name{canEditProfile && <span className="opt">(optional)</span>}</label>
                     <input id="ep-middle" className={fieldClass('middle_name')} type="text" name="middle_name" value={formData.middle_name}
                       onChange={handleChange} onKeyDown={blockDigits} onBlur={handleNameBlur('middle_name')}
-                      placeholder={profileFieldsDisabled ? '—' : 'Middle name'} disabled={loading || profileFieldsDisabled} maxLength={30} />
+onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[0-9]/.test(t)) e.preventDefault(); }}
+placeholder={profileFieldsDisabled ? '—' : 'Middle name'} disabled={loading || profileFieldsDisabled} maxLength={30} />
                     <FieldError msg={fieldErrors.middle_name} />
                   </Col>
                   <Col xs={12} md={4}>
                     <label className="ep-label" htmlFor="ep-last">Last name{canEditProfile && <span className="req">*</span>}</label>
                     <input id="ep-last" className={fieldClass('last_name')} type="text" name="last_name" value={formData.last_name}
                       onChange={handleChange} onKeyDown={blockDigits} onBlur={handleNameBlur('last_name')}
-                      placeholder="Last name" disabled={loading || profileFieldsDisabled} maxLength={30} />
+onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[0-9]/.test(t)) e.preventDefault(); }}
+placeholder="Last name" disabled={loading || profileFieldsDisabled} maxLength={30} />
                     <FieldError msg={fieldErrors.last_name} />
                   </Col>
                 </Row>
@@ -554,7 +557,8 @@ const EditProfile = ({ darkMode }) => {
                     <label className="ep-label" htmlFor="ep-phone">Phone number</label>
                     <input id="ep-phone" className={fieldClass('phone', phoneValid && !profileFieldsDisabled ? ' ok' : '')} type="tel" name="phone" value={formData.phone}
                       onChange={handleChange} placeholder="09123456789" disabled={loading || profileFieldsDisabled} maxLength={11} inputMode="numeric"
-                      onKeyDown={(e) => { if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); }} />
+                      onKeyDown={(e) => { if (!/[0-9]/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault(); }}
+onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e.preventDefault(); }} />
                     {fieldErrors.phone
                       ? <FieldError msg={fieldErrors.phone} />
                       : canEditProfile && <div className="ep-field-msg">11 digits, starting with 09</div>}
