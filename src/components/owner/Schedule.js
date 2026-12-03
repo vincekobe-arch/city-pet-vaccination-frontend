@@ -1277,7 +1277,7 @@ const confirmCancelVaccine = async () => {
       setPendingVaccinationSubmit(true);
       setShowVaccinationConfirmModal(true);
       return;
-    } else if (scheduleType === 'deworming') {
+    } else if (['deworming', 'sterilization', 'microchip'].includes(scheduleType)) {
       if (registrationData.pets_registered.length === 0) {
         setRegisterError('Please select at least one pet to register');
         return;
@@ -2022,7 +2022,7 @@ const getVaccineDetails = (schedule) => {
           </div>
           <div className="ev-checklist">
             {[
-              { icon: 'fa-birthday-cake', text: `${{ vaccination: '3 months', deworming: '2 weeks', sterilization: '6 months' }[scheduleType] || 'The required age'} old or above` },
+              { icon: 'fa-birthday-cake', text: `${{ vaccination: '3 months', deworming: '2 weeks', sterilization: '6 months', microchip: '3 months' }[scheduleType] || 'The required age'} old or above` },
               { icon: 'fa-heartbeat', text: 'Healthy, with no signs of illness' },
               { icon: 'fa-paw', text: 'On a leash or in a carrier on the event day' },
             ].map((item, i) => (
@@ -2373,8 +2373,8 @@ const getVaccineDetails = (schedule) => {
                 {!age.meets && (
                 <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />{age.reason}</div>
               )}
-              {age.meets && !pet.birth_date && (scheduleType === 'sterilization' || scheduleType === 'deworming') && (
-                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />No birth date recorded. Please ensure your pet meets the minimum age: {scheduleType === 'sterilization' ? '6 months' : '2 weeks'} old.</div>
+              {age.meets && !pet.birth_date && ['sterilization', 'deworming', 'microchip'].includes(scheduleType) && (
+                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />No birth date recorded. Please ensure your pet meets the minimum age: {scheduleType === 'sterilization' ? '6 months' : scheduleType === 'microchip' ? '3 months' : '2 weeks'} old.</div>
               )}
               </label>
             );
