@@ -478,12 +478,12 @@ const ActivityLogs = () => {
             />
           </div>
           <div className="al-seg" role="group" aria-label="Added by">
-            {[['', 'All users'], ['admin', 'Admin'], ['superadmin', 'Super Admin'], ['clinic', 'Clinics'], ['owner', 'Pet Owners']].map(([v, l]) => (
+            {[['', 'All users'], ['admin', 'Admin'], ['superadmin', 'Super Admin'], ['clinic', 'Clinics'], ['owner', 'Community']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.role === v ? 'on' : ''} onClick={() => setFilter('role', v)} aria-pressed={filters.role === v}>{l}</button>
             ))}
           </div>
           <div className="al-seg" role="group" aria-label="Category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['community', 'Community'], ['system', 'System']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={filters.category === v ? 'on' : ''} onClick={() => setFilter('category', v)} aria-pressed={filters.category === v}>{l}</button>
             ))}
           </div>
@@ -709,7 +709,7 @@ const ActivityLogs = () => {
 
           <p className="al-msec mt-3"><i className="fas fa-layer-group" />Category</p>
           <div className="al-seg" role="group" aria-label="Export category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['community', 'Community'], ['system', 'System']].map(([v, l]) => (
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['system', 'System']].map(([v, l]) => (
               <button key={v || 'all'} type="button" className={exportCategory === v ? 'on' : ''} onClick={() => setExportCategory(v)} aria-pressed={exportCategory === v}>{l}</button>
             ))}
           </div>
