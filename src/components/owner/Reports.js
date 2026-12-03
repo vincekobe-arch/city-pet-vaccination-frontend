@@ -805,6 +805,9 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
       .mobile-register-btn i {
         margin-right: 0 !important;
       }
+      .mobile-register-btn .btn-label {
+        display: none;
+      }
 
       /* Report type cards matching Schedule event type cards in mobile */
       .event-type-scroll > div {
@@ -1639,7 +1642,7 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
           </div>
           {canSubmit && reports.length > 0 && (
             <button type="button" className="rp-btn primary lg mobile-register-btn" onClick={handleOpenSubmitModal}>
-              <i className="fas fa-plus" />Submit report
+              <i className="fas fa-plus" /><span className="btn-label">Submit report</span>
             </button>
           )}
         </div>
@@ -1854,8 +1857,8 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
                 <h3 className="lf-title"><span className="ic"><i className="fas fa-paw" /></span>Lost &amp; Found</h3>
                 <p className="rp-sub mt-1">Lost pets reported by the community. If you see one, contact the owner using the number on the post.</p>
               </div>
-              <button type="button" className="rp-btn purple lg" onClick={openLostPetForm}>
-                <i className="fas fa-bullhorn" />Post a lost pet
+              <button type="button" className="rp-btn purple lg mobile-register-btn" onClick={openLostPetForm}>
+                <i className="fas fa-bullhorn" /><span className="btn-label">Post a lost pet</span>
               </button>
             </div>
 
