@@ -633,6 +633,7 @@ const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
   const [filterSpecialization, setFilterSpecialization] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(null);
+  const [dropdownUp, setDropdownUp] = useState(false);
 
     // Floating notification helper (resets timer so older timeouts don't hide newer messages)
   const successTimerRef = useRef(null);
@@ -1710,7 +1711,13 @@ const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
                               <button
                                 type="button"
                                 className={`ck-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={() => setShowDropdown(menuOpen ? null : clinic.id)}
+                                onClick={(e) => {
+                                  if (menuOpen) { setShowDropdown(null); return; }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setDropdownUp(spaceBelow < 260);
+                                  setShowDropdown(clinic.id);
+                                }}
                                 aria-label={`Options for ${clinic.clinic_name}`}
                                 aria-expanded={menuOpen}
                               >
@@ -1719,7 +1726,11 @@ const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="ck-menu" role="menu">
+                                  <div
+                                    className="ck-menu"
+                                    role="menu"
+                                    style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}
+                                  >
                                     <button type="button" role="menuitem" className="ck-menu-item" onClick={() => { setShowDropdown(null); handleViewClinic(clinic); }}>
                                       <i className="fas fa-eye" />View details
                                     </button>

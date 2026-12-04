@@ -91,6 +91,7 @@ const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
   const [filterStatus, setFilterStatus] = useState('active');
   const [searchTerm, setSearchTerm] = useState('');
   const [showDropdown, setShowDropdown] = useState(null);
+  const [dropdownUp, setDropdownUp] = useState(false);
 
 // Pagination
 const [currentPage, setCurrentPage] = useState(1);
@@ -928,14 +929,24 @@ const paginatedOfficials = filteredOfficials.slice(startIdx, endIdx);
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ position: 'relative', display: 'inline-block' }}>
                             <button type="button" className={`ad-icon-btn${menuOpen ? ' on' : ''}`}
-                              onClick={() => setShowDropdown(menuOpen ? null : official.id)}
+                              onClick={(e) => {
+                                if (menuOpen) { setShowDropdown(null); return; }
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                setDropdownUp(spaceBelow < 260);
+                                setShowDropdown(official.id);
+                              }}
                               aria-label={`Options for ${fullName}`} aria-expanded={menuOpen}>
                               <i className="fas fa-ellipsis-v" />
                             </button>
                             {menuOpen && (
                               <>
                                 <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                <div className="ad-menu" role="menu" style={{ minWidth: 200 }}>
+                                <div
+                                  className="ad-menu"
+                                  role="menu"
+                                  style={dropdownUp ? { minWidth: 200, top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : { minWidth: 200 }}
+                                >
                                   <button type="button" role="menuitem" className="ad-menu-item" onClick={() => { setShowDropdown(null); handleViewOfficial(official); }}>
                                     <i className="fas fa-eye" />View details
                                   </button>
