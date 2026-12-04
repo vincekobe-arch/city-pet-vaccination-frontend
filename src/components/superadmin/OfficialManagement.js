@@ -68,8 +68,10 @@ const OfficialManagement = () => {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
-  const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
-  
+const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
+  const [showCredentialsModal, setShowCredentialsModal] = useState(false);
+  const [createdCredentials, setCreatedCredentials] = useState(null);
+  const [copiedField, setCopiedField] = useState('');  
   // Form states
   const [formData, setFormData] = useState({
     first_name: '',
@@ -249,6 +251,28 @@ const itemsPerPage = 10;
     return { email, username, officialId };
   };
 
+  const copyToClipboard = async (text, field) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(''), 1500);
+    } catch (e) {
+      setError('Could not copy to clipboard.');
+    }
+  };
+
   const handleAddOfficial = () => {
     resetForm();
     setShowAddModal(true);
@@ -307,12 +331,16 @@ const itemsPerPage = 10;
       };
 
       await officialAPI.create(submitData);
-      setSuccess(`Barangay official added successfully! Email: ${email} · Password: ${defaultPassword(formData.last_name, formData.birthdate)}`);
+      setCreatedCredentials({
+        name: `${formData.first_name} ${formData.last_name}`.trim(),
+        username: username,
+        email: email,
+        password: defaultPassword(formData.last_name, formData.birthdate),
+      });
+      setShowCredentialsModal(true);
       setShowAddModal(false);
       resetForm();
       loadData(true);
-      
-      setTimeout(() => setSuccess(''), 5000);
     } catch (err) {
       const { message } = handleAPIError(err);
       setFormError(message);
@@ -1213,6 +1241,80 @@ const paginatedOfficials = filteredOfficials.slice(startIdx, endIdx);
             )}
           </Modal>
         ))}
+
+        {/* ── New Admin Credentials Modal (shown right after create) ── */}
+        <Modal
+          show={showCredentialsModal}
+          onHide={() => { setShowCredentialsModal(false); setCreatedCredentials(null); }}
+          centered
+          dialogClassName="mm-small wide"
+          className="mm-zoom-modal"
+          backdrop="static"
+        >
+          {createdCredentials && (
+            <>
+              <Modal.Body className="mm-small-body">
+                <div className="mm-small-icon" style={{ '--c': '#198754' }}><i className="fas fa-check-circle" /></div>
+                <h5 className="mm-small-title">Admin account created!</h5>
+                <p className="mm-small-text">
+                  Share these login details with <strong>{createdCredentials.name}</strong>. The password won't be shown again.
+                </p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', textAlign: 'left' }}>
+                  {[
+                    { label: 'Username', value: createdCredentials.username, field: 'username' },
+                    { label: 'Email', value: createdCredentials.email, field: 'email' },
+                    { label: 'Password', value: createdCredentials.password, field: 'password' },
+                  ].map(({ label, value, field }) => (
+                    <div key={field} style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem',
+                      padding: '0.6rem 0.8rem', border: '1.5px solid #e5e7eb', borderRadius: '10px', background: '#fafbfc',
+                    }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#9ca3af' }}>{label}</div>
+                        <div className="mm-mono" style={{ fontSize: '0.92rem', fontWeight: 600, color: '#1f2328', wordBreak: 'break-all' }}>{value}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(value, field)}
+                        style={{
+                          flexShrink: 0, border: 'none', borderRadius: '8px', padding: '0.4rem 0.7rem',
+                          background: copiedField === field ? '#198754' : '#f3f4f6',
+                          color: copiedField === field ? '#fff' : '#1f2328',
+                          fontSize: '0.78rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+                          transition: 'background 0.15s ease, color 0.15s ease',
+                        }}
+                      >
+                        <i className={`fas ${copiedField === field ? 'fa-check' : 'fa-copy'}`} />
+                        {copiedField === field ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </Modal.Body>
+              <Modal.Footer className="mm-foot">
+                <button
+                  type="button"
+                  className="mm-btn ghost"
+                  onClick={() => copyToClipboard(
+                    `Username: ${createdCredentials.username}\nEmail: ${createdCredentials.email}\nPassword: ${createdCredentials.password}`,
+                    'all'
+                  )}
+                >
+                  <i className={`fas ${copiedField === 'all' ? 'fa-check' : 'fa-copy'}`} />
+                  {copiedField === 'all' ? 'Copied all' : 'Copy all'}
+                </button>
+                <button
+                  type="button"
+                  className="mm-btn primary"
+                  onClick={() => { setShowCredentialsModal(false); setCreatedCredentials(null); }}
+                >
+                  Done
+                </button>
+              </Modal.Footer>
+            </>
+          )}
+        </Modal>
 
       </Container>
     </>
