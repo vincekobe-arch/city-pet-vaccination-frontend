@@ -2959,7 +2959,7 @@ return (
 
     {showEventDiscardConfirm && (
         <div style={{
-          position: 'fixed', inset: 0, zIndex: 1070,
+          position: 'fixed', inset: 0, zIndex: 99999,
           background: 'rgba(0,0,0,0.45)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
