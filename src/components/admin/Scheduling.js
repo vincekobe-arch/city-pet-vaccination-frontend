@@ -1,3 +1,4 @@
+import ReactDOM from 'react-dom';
 import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Modal, Form } from 'react-bootstrap';
 import api, { scheduleAPI, barangayAPI, vaccinationAPI, dewormingAPI, inventoryAPI, handleAPIError } from '../../services/api';
@@ -2957,7 +2958,7 @@ return (
       </Modal.Footer>
     </Modal>
 
-    {showEventDiscardConfirm && (
+    {showEventDiscardConfirm && ReactDOM.createPortal(
         <div style={{
           position: 'fixed', inset: 0, zIndex: 99999,
           background: 'rgba(0,0,0,0.45)',
@@ -3008,7 +3009,7 @@ return (
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
 
     </>
   );
