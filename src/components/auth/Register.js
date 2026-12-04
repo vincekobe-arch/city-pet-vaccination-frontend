@@ -16,24 +16,35 @@ const loadDraft = () => {
 
 const Register = () => {
   const navigate = useNavigate();
-  const [step, setStep] = useState(() => loadDraft()?.step || 1);
-
-  const [formData, setFormData] = useState(() => loadDraft()?.formData || {
-    username: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    first_name: '',
-    middle_name: '',
-    last_name: '',
-    suffix: '',
-    birthdate: '',
-    gender: '',
-    genderOther: '',
-    phone: '',
+  const [step, setStep] = useState(() => {
+    const d = loadDraft();
+    return d?.step === 2 ? 2 : 1;
   });
 
-  const [verificationCode, setVerificationCode]   = useState(() => loadDraft()?.verificationCode || '');
+  const [formData, setFormData] = useState(() => {
+    const d = loadDraft();
+    if (d?.step === 2 && d?.formData) return d.formData;
+    return {
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      first_name: '',
+      middle_name: '',
+      last_name: '',
+      suffix: '',
+      birthdate: '',
+      gender: '',
+      genderOther: '',
+      phone: '',
+    };
+  });
+
+  const [verificationCode, setVerificationCode]   = useState(() => {
+    const d = loadDraft();
+    return d?.step === 2 ? (d?.verificationCode || '') : '';
+  });
+  const [showExitConfirm, setShowExitConfirm]     = useState(false);
   const [loading, setLoading]                     = useState(false);
   const [error, setError]                         = useState('');
   const [success, setSuccess]                     = useState('');
@@ -74,6 +85,16 @@ const scrollToField = (name) => {
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
+
+  // Warn on browser refresh/close when on step 1 with data filled in
+  useEffect(() => {
+    if (step !== 1) return;
+    const hasData = formData.first_name || formData.last_name || formData.email || formData.username || formData.phone;
+    if (!hasData) return;
+    const handler = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [step, formData.first_name, formData.last_name, formData.email, formData.username, formData.phone]);
 
     useEffect(() => {
     if (!secondaryEmail) { setSecondaryEmailError(''); return; }
@@ -149,16 +170,24 @@ const scrollToField = (name) => {
     setPasswordErrors(errors);
   };
 
-  // Save progress so a reload doesn't lose it
+  // Save progress only when on step 2 (verification code screen)
   useEffect(() => {
+    if (step !== 2) return;
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
-        step: 1,
+        step: 2,
         formData: { ...formData, password: '', confirmPassword: '' },
-        verificationCode: ''
+        verificationCode,
       }));
     } catch { /* storage unavailable, ignore */ }
   }, [step, formData, verificationCode]);
+
+  // Clear draft when leaving step 2 back to step 1
+  useEffect(() => {
+    if (step === 1) {
+      try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+    }
+  }, [step]);
 
   // Re-run password checks for a restored password
   useEffect(() => { validatePassword(formData.password); }, []); // eslint-disable-line
@@ -345,6 +374,7 @@ const scrollToField = (name) => {
       if (res.data.success && res.data.requires_verification) {
         setSuccess('Verification code sent to your email! Please check your inbox.');
         startExpiryCountdown();
+        try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
         setStep(2);
       } else { throw new Error('Unexpected response from server'); }
     } catch (err) {
@@ -1222,7 +1252,7 @@ const handleOtpPaste = (e) => {
                   </div>
 
                   <div className="text-center">
-                    <Button variant="link" onClick={() => { setStep(1); setVerificationCode(''); setError(''); setSuccess(''); }}
+                    <Button variant="link" onClick={() => { setShowExitConfirm(true); }}
                       className="text-decoration-none" style={{ color:'#9ca3af', fontSize:'0.85rem', border:'none', transition:'all 0.3s' }}
                       onMouseOver={e => e.currentTarget.style.color='#ffc107'}
                       onMouseOut={e  => e.currentTarget.style.color='#9ca3af'}>
@@ -1247,6 +1277,65 @@ const handleOtpPaste = (e) => {
           </Col>
         </Row>
       </Container>
+
+      {/* ── Exit Confirmation Modal (Step 2 → back to Step 1) ── */}
+      {showExitConfirm && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 99999,
+          background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div style={{
+            background: '#fff', borderRadius: '20px', padding: '2rem',
+            maxWidth: '400px', width: 'calc(100% - 2rem)',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+          }}>
+            <div style={{
+              width: '60px', height: '60px', borderRadius: '16px',
+              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.5rem', color: '#ef4444',
+            }}>
+              <i className="fas fa-exclamation-triangle" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Go back to registration?</h5>
+            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+              Your verification code will be cleared and you'll need to request a new one. Your form data will be restored.
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <Button
+                variant="link"
+                onClick={() => setShowExitConfirm(false)}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: '1.5px solid #e5e7eb', background: '#fff',
+                  color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                  textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                Stay here
+              </Button>
+              <Button
+                onClick={() => {
+                  setShowExitConfirm(false);
+                  setVerificationCode('');
+                  setError('');
+                  setSuccess('');
+                  try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+                  setStep(1);
+                }}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: 'none', background: '#ef4444',
+                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                Go back
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
