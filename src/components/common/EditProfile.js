@@ -852,7 +852,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
     }}>
       <div style={{
         width: '60px', height: '60px', borderRadius: '16px',
-        background: 'rgba(220,53,69,0.12)', margin: '0 auto 1rem',
+        background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontSize: '1.5rem', color: '#dc3545',
       }}>
