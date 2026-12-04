@@ -1,3 +1,4 @@
+import ReactDOM from 'react-dom';
 import React, { useState, useEffect } from 'react';
 import { Container, Row, Col, Card, Button, Alert, Spinner, Modal, Form, InputGroup } from 'react-bootstrap';
 import { clinicAPI, vaccinationAPI, dewormingAPI, sterilizationAPI, microchipAPI, handleAPIError } from '../../services/api';
@@ -577,7 +578,6 @@ setInventoryDewormerItems(
   };
 
   const hasAddRecordFormData = () => {
-    if (modalMode === 'edit') return false;
     if (formData.record_type) return true;
     if (formData.pet_registration_input) return true;
     if (formData.veterinarian_name) return true;
@@ -2554,17 +2554,19 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
   </Modal.Footer>
 </Modal>
 
-{showAddRecordDiscardConfirm && (
+{showAddRecordDiscardConfirm && ReactDOM.createPortal(
   <div style={{
-    position: 'fixed', inset: 0, zIndex: 1070,
+    position: 'fixed', inset: 0, zIndex: 100000,
     background: 'rgba(0,0,0,0.45)',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
+    zoom: 1,
   }}>
     <div style={{
       background: '#fff', borderRadius: '20px', padding: '2rem',
       maxWidth: '400px', width: 'calc(100% - 2rem)',
       boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
       textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+      zoom: 1,
     }}>
       <div style={{
         width: '60px', height: '60px', borderRadius: '16px',
@@ -2605,7 +2607,7 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
       </div>
     </div>
   </div>
-)}
+, document.body)}
 
     </>
   );

@@ -1,3 +1,4 @@
+import ReactDOM from 'react-dom';
 import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Modal, Form } from 'react-bootstrap';
 import { barangayAPI, handleAPIError } from '../../services/api';
@@ -1857,17 +1858,19 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
           })()}
         </Modal>
 
-        {showDiscardConfirm && (
+        {showDiscardConfirm && ReactDOM.createPortal(
           <div style={{
-            position: 'fixed', inset: 0, zIndex: 1070,
+            position: 'fixed', inset: 0, zIndex: 100000,
             background: 'rgba(0,0,0,0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zoom: 1,
           }}>
             <div style={{
               background: '#fff', borderRadius: '20px', padding: '2rem',
               maxWidth: '400px', width: 'calc(100% - 2rem)',
               boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
               textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+              zoom: 1,
             }}>
               <div style={{
                 width: '60px', height: '60px', borderRadius: '16px',
@@ -1905,19 +1908,21 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
               </div>
             </div>
           </div>
-        )}
+        , document.body)}
 
-        {showEditDiscardConfirm && (
+        {showEditDiscardConfirm && ReactDOM.createPortal(
           <div style={{
-            position: 'fixed', inset: 0, zIndex: 1070,
+            position: 'fixed', inset: 0, zIndex: 100000,
             background: 'rgba(0,0,0,0.45)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zoom: 1,
           }}>
             <div style={{
               background: '#fff', borderRadius: '20px', padding: '2rem',
               maxWidth: '400px', width: 'calc(100% - 2rem)',
               boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
               textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+              zoom: 1,
             }}>
               <div style={{
                 width: '60px', height: '60px', borderRadius: '16px',
@@ -1955,7 +1960,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
               </div>
             </div>
           </div>
-        )}
+        , document.body)}
       </Container>
     </>
   );
