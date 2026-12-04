@@ -60,6 +60,7 @@ const SuperPetManagement = ({ darkMode }) => {
   const [filterSpecies, setFilterSpecies] = useState('all');
   const [filterStatus, setFilterStatus] = useState('active');
   const [showDropdown, setShowDropdown] = useState(null);
+const [dropdownUp, setDropdownUp] = useState(false);
   
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -825,7 +826,14 @@ const SuperPetManagement = ({ darkMode }) => {
                               <button
                                 type="button"
                                 className={`pm-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={(e) => { e.stopPropagation(); setShowDropdown(menuOpen ? null : pet.id); }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (menuOpen) { setShowDropdown(null); return; }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setDropdownUp(spaceBelow < 160);
+                                  setShowDropdown(pet.id);
+                                }}
                                 aria-label={`Options for ${pet.name}`}
                                 aria-expanded={menuOpen}
                               >
@@ -834,7 +842,7 @@ const SuperPetManagement = ({ darkMode }) => {
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="pm-menu" role="menu">
+                                  <div className="pm-menu" role="menu" style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}>
                                     <button type="button" role="menuitem" className="pm-menu-item" onClick={() => { setShowDropdown(null); handleViewPet(pet); }}>
                                       <i className="fas fa-eye" />View details
                                     </button>

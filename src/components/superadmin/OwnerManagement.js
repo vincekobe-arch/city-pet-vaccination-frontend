@@ -103,6 +103,7 @@ const SuperAdminOwnerManagement = () => {
   const [ownerPets, setOwnerPets] = useState([]);
   const [viewLoading, setViewLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(null);
+const [dropdownUp, setDropdownUp] = useState(false);
 
   useEffect(() => {
     if (showDropdown === null) return;
@@ -923,7 +924,13 @@ const SuperAdminOwnerManagement = () => {
                             <button
                               type="button"
                               className={`cm-icon-btn${menuOpen ? ' on' : ''}`}
-                              onClick={() => setShowDropdown(menuOpen ? null : owner.user_id)}
+                              onClick={(e) => {
+  if (menuOpen) { setShowDropdown(null); return; }
+  const rect = e.currentTarget.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  setDropdownUp(spaceBelow < 260);
+  setShowDropdown(owner.user_id);
+}}
                               aria-label={`Options for ${firstName} ${lastName}`}
                               aria-expanded={menuOpen}
                             >
@@ -932,7 +939,7 @@ const SuperAdminOwnerManagement = () => {
                             {menuOpen && (
                               <>
                                 <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                <div className="cm-menu" role="menu">
+                                <div className="cm-menu" role="menu" style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}>
                                   <button type="button" role="menuitem" className="cm-menu-item" onClick={() => handleViewOwner(owner)}>
                                     <i className="fas fa-eye" />View community
                                   </button>
