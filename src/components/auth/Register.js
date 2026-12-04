@@ -86,15 +86,15 @@ const scrollToField = (name) => {
     return () => window.removeEventListener('mousemove', handleMouseMove);
   }, []);
 
-  // Warn on browser refresh/close when on step 1 with data filled in
+  // Warn on browser refresh/tab-close when on step 1 with data filled in
+  const hasFormData = !!(formData.first_name || formData.last_name || formData.email || formData.username || formData.phone);
+
   useEffect(() => {
-    if (step !== 1) return;
-    const hasData = formData.first_name || formData.last_name || formData.email || formData.username || formData.phone;
-    if (!hasData) return;
+    if (step !== 1 || !hasFormData) return;
     const handler = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [step, formData.first_name, formData.last_name, formData.email, formData.username, formData.phone]);
+  }, [step, hasFormData]);
 
     useEffect(() => {
     if (!secondaryEmail) { setSecondaryEmailError(''); return; }
@@ -622,7 +622,10 @@ const handleOtpPaste = (e) => {
                 <Card.Body className="p-5">
 
                   {/* Back */}
-                  <Button variant="link" onClick={() => navigate('/')} className="p-0 mb-4 text-decoration-none"
+                  <Button variant="link" onClick={() => {
+                    if (hasFormData) { setShowExitConfirm(true); }
+                    else { navigate('/'); }
+                  }} className="p-0 mb-4 text-decoration-none"
                     style={{ color:'#555', fontSize:'0.9rem', fontWeight:'600', display:'inline-flex', alignItems:'center', transition:'all 0.3s' }}
                     onMouseOver={e => { e.currentTarget.style.color='#ffc107'; e.currentTarget.style.transform='translateX(-4px)'; }}
                     onMouseOut={e  => { e.currentTarget.style.color='#555';    e.currentTarget.style.transform='translateX(0)'; }}>
@@ -1299,9 +1302,13 @@ const handleOtpPaste = (e) => {
             }}>
               <i className="fas fa-exclamation-triangle" />
             </div>
-            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Go back to registration?</h5>
+            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>
+              {step === 1 ? 'Leave registration?' : 'Go back to registration?'}
+            </h5>
             <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-              Your verification code will be cleared and you'll need to request a new one. Your form data will be restored.
+              {step === 1
+                ? 'Your progress will be lost if you leave this page.'
+                : 'Your verification code will be cleared and you\'ll need to request a new one. Your form data will be restored.'}
             </p>
             <div style={{ display: 'flex', gap: '0.65rem' }}>
               <Button
@@ -1313,16 +1320,20 @@ const handleOtpPaste = (e) => {
                   color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
                   textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                Stay here
+                {step === 1 ? 'Keep filling' : 'Stay here'}
               </Button>
               <Button
                 onClick={() => {
                   setShowExitConfirm(false);
-                  setVerificationCode('');
-                  setError('');
-                  setSuccess('');
-                  try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
-                  setStep(1);
+                  if (step === 1) {
+                    navigate('/');
+                  } else {
+                    setVerificationCode('');
+                    setError('');
+                    setSuccess('');
+                    try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+                    setStep(1);
+                  }
                 }}
                 style={{
                   flex: 1, height: '44px', borderRadius: '12px',
@@ -1330,7 +1341,7 @@ const handleOtpPaste = (e) => {
                   color: '#fff', fontWeight: '700', fontSize: '0.9rem',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
-                Go back
+                {step === 1 ? 'Leave page' : 'Go back'}
               </Button>
             </div>
           </div>
