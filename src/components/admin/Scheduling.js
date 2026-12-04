@@ -78,6 +78,7 @@ const schedTypeChartObj    = useRef(null);
 const schedMonthlyChartRef = useRef(null);
 const schedMonthlyChartObj = useRef(null);
 const [chartJsLoaded, setChartJsLoaded] = useState(!!window.Chart);
+const [chartsReady, setChartsReady] = useState(false);
 
 // Pagination
 const [currentPage, setCurrentPage] = useState(1);
@@ -469,8 +470,7 @@ const itemsPerPage = 10;
 }, []);
 
 useEffect(() => {
-  if (!chartJsLoaded || !schedTypeChartRef.current || loading) return;
-  const Chart = window.Chart;
+  if (!chartJsLoaded || !schedTypeChartRef.current || !chartsReady) return;  const Chart = window.Chart;
   if (schedTypeChartObj.current) schedTypeChartObj.current.destroy();
 
   const labels = ['Vaccination', 'Seminar', 'Sterilization', 'Microchip', 'Other'];
@@ -500,11 +500,10 @@ useEffect(() => {
   });
 
   return () => { if (schedTypeChartObj.current) { schedTypeChartObj.current.destroy(); schedTypeChartObj.current = null; } };
-}, [chartJsLoaded, allSchedules, loading]);
+}, [chartJsLoaded, allSchedules, chartsReady]);
 
 useEffect(() => {
-  if (!chartJsLoaded || !schedMonthlyChartRef.current || loading) return;
-  const Chart = window.Chart;
+  if (!chartJsLoaded || !schedMonthlyChartRef.current || !chartsReady) return;  const Chart = window.Chart;
   if (schedMonthlyChartObj.current) schedMonthlyChartObj.current.destroy();
 
   const now = new Date();
@@ -546,9 +545,7 @@ useEffect(() => {
   });
 
   return () => { if (schedMonthlyChartObj.current) { schedMonthlyChartObj.current.destroy(); schedMonthlyChartObj.current = null; } };
-}, [chartJsLoaded, allSchedules, loading]);
-
-  
+}, [chartJsLoaded, allSchedules, chartsReady]);
 
   const CACHE_TTL = 60_000;
 
@@ -594,7 +591,8 @@ const loadPage = async (page, force = false, silent = false) => {
     if (page === 1 || force) {
       scheduleAPI.getAll(new URLSearchParams({ page: 1, limit: 999 }).toString())
         .then(chartRes => setAllSchedules(chartRes.data.schedules || []))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => setChartsReady(true));
     }
   } catch (err) {
     const { message } = handleAPIError(err);
@@ -1417,8 +1415,8 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                   <div className="em-panel-sub">All events in the system</div>
                 </div>
               </div>
-              <div style={{ padding: '0.75rem 1.1rem 1rem', height: '210px' }}>
-                {loading
+             <div style={{ padding: '0.75rem 1.1rem 1rem', height: '210px' }}>
+                {(loading || !chartsReady)
                   ? <div className="em-skel" style={{ height: '100%' }} />
                   : <canvas ref={schedTypeChartRef} />}
               </div>
@@ -1434,7 +1432,7 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                 </div>
               </div>
               <div style={{ padding: '0.75rem 1.1rem 1rem', height: '210px' }}>
-                {loading
+                {(loading || !chartsReady)
                   ? <div className="em-skel" style={{ height: '100%' }} />
                   : <canvas ref={schedMonthlyChartRef} />}
               </div>
