@@ -87,7 +87,7 @@ const PetStatus = () => {
   const [registerError, setRegisterError] = useState('');
   const [registerSuccess, setRegisterSuccess] = useState('');
   const [showDropdown, setShowDropdown] = useState(null);
-  const [petWithRecords, setPetWithRecords] = useState(new Set());
+const [showRegisterExitConfirm, setShowRegisterExitConfirm] = useState(false);  const [petWithRecords, setPetWithRecords] = useState(new Set());
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'trash'
   const [trashedPets, setTrashedPets] = useState([]);
   const [trashLoading, setTrashLoading] = useState(false);
@@ -1689,8 +1689,12 @@ const handleRegisterPet = async (e) => {
       />
 
       {/* Register Pet Modal */}
-      <Modal show={showRegisterModal} onHide={() => setShowRegisterModal(false)} backdrop="static" dialogClassName="pm-modal" className="pt-modal" scrollable>
-        <Form onSubmit={handleRegisterPet} style={{ display: 'contents' }}>
+      <Modal show={showRegisterModal} onHide={() => {
+  const hasData = Object.entries(registerFormData).some(([k, v]) =>
+    k !== 'sterilized' && v !== '' && v !== false
+  );
+  if (hasData) { setShowRegisterExitConfirm(true); } else { setShowRegisterModal(false); }
+}} backdrop="static" dialogClassName="pm-modal" className="pt-modal" scrollable>        <Form onSubmit={handleRegisterPet} style={{ display: 'contents' }}>
           <Modal.Header closeButton className="pm-head">
             <div className="pm-head-main">
               <div className="pm-head-ic"><i className="fas fa-paw" /></div>
@@ -1817,8 +1821,12 @@ const handleRegisterPet = async (e) => {
           </Modal.Body>
 
           <Modal.Footer className="pm-foot">
-            <button type="button" className="pt-btn ghost lg" onClick={() => setShowRegisterModal(false)} disabled={registerLoading}>Cancel</button>
-            <button type="submit" className="pt-btn primary lg" disabled={registerLoading}>
+            <button type="button" className="pt-btn ghost lg" onClick={() => {
+  const hasData = Object.entries(registerFormData).some(([k, v]) =>
+    k !== 'sterilized' && v !== '' && v !== false
+  );
+  if (hasData) { setShowRegisterExitConfirm(true); } else { setShowRegisterModal(false); }
+}} disabled={registerLoading}>Cancel</button>            <button type="submit" className="pt-btn primary lg" disabled={registerLoading}>
               {registerLoading ? <WaveDots /> : <><i className="fas fa-plus-circle" />Register pet</>}
             </button>
           </Modal.Footer>
@@ -2002,13 +2010,15 @@ const handleRegisterPet = async (e) => {
                 <Col md={6}>
                   <Form.Label className="pm-label">Breed <span className="pm-req">*</span></Form.Label>
                   <Form.Select className="pm-input" name="breed" value={
-                    (() => {
-                      const allBreeds = [...commonDogBreeds, ...commonCatBreeds, 'Mixed Breed', 'Unknown'];
-                      if (!editFormData.breed) return '';
-                      if (allBreeds.includes(editFormData.breed)) return editFormData.breed;
-                      return 'other';
-                    })()
-                  } onChange={(e) => {
+  (() => {
+    const allBreeds = [...commonDogBreeds, ...commonCatBreeds, 'Mixed Breed', 'Unknown', 'mixed', 'unknown'];
+    if (!editFormData.breed) return '';
+    if (editFormData.breed === 'mixed' || editFormData.breed === 'Mixed Breed') return 'mixed';
+    if (editFormData.breed === 'unknown' || editFormData.breed === 'Unknown') return 'unknown';
+    if (allBreeds.includes(editFormData.breed)) return editFormData.breed;
+    return 'other';
+  })()
+} onChange={(e) => {
                     if (e.target.value === 'other') {
                       setEditFormData(prev => ({ ...prev, breed: '', _breedOther: true }));
                     } else {
@@ -2161,7 +2171,67 @@ const handleRegisterPet = async (e) => {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Register Exit Confirmation Modal */}
+{showRegisterExitConfirm && (
+  <div style={{
+    position: 'fixed', inset: 0, zIndex: 100000,
+    background: 'rgba(0,0,0,0.45)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  }}>
+    <div style={{
+      background: '#fff', borderRadius: '20px', padding: '2rem',
+      maxWidth: '400px', width: 'calc(100% - 2rem)',
+      boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+      textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+    }}>
+      <div style={{
+        width: '60px', height: '60px', borderRadius: '16px',
+        background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: '1.5rem', color: '#ef4444',
+      }}>
+        <i className="fas fa-exclamation-triangle" />
+      </div>
+      <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard registration?</h5>
+      <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+        You have unsaved information. If you close now, your entries will be lost.
+      </p>
+      <div style={{ display: 'flex', gap: '0.65rem' }}>
+        <button
+          onClick={() => setShowRegisterExitConfirm(false)}
+          style={{
+            flex: 1, height: '44px', borderRadius: '12px',
+            border: '1.5px solid #e5e7eb', background: '#fff',
+            color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+            cursor: 'pointer',
+          }}>
+          Keep filling
+        </button>
+        <button
+          onClick={() => {
+            setShowRegisterExitConfirm(false);
+            setShowRegisterModal(false);
+            setRegisterFormData({
+              name: '', species: '', breed: '', breed_other: '', gender: '',
+              birth_date: '', weight: '', special_notes: '',
+              sterilized: false, sterilized_by: '', sterilization_date: ''
+            });
+            setRegisterError('');
+          }}
+          style={{
+            flex: 1, height: '44px', borderRadius: '12px',
+            border: 'none', background: '#ef4444',
+            color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+            cursor: 'pointer',
+          }}>
+          Discard
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
+{/* Delete Confirmation Modal */}
       <ConfirmModal
         show={showDeleteModal} onHide={() => setShowDeleteModal(false)}
         color="#dc3545" icon="fa-trash" title={`Remove ${selectedPet?.name || 'this pet'}?`}
