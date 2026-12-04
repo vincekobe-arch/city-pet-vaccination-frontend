@@ -97,6 +97,21 @@ const scrollToField = (name) => {
     return () => window.removeEventListener('beforeunload', handler);
   }, [step, hasFormData]);
 
+  // Intercept browser back button on step 1 when form has data
+  useEffect(() => {
+    if (step !== 1 || !hasFormData) return;
+    // Push a dummy state so there's something to pop back from
+    window.history.pushState(null, '', window.location.href);
+    const handlePopState = (e) => {
+      // Push again to prevent actual navigation
+      window.history.pushState(null, '', window.location.href);
+      pendingNavRef.current = '/';
+      setShowExitConfirm(true);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [step, hasFormData]);
+
     useEffect(() => {
     if (!secondaryEmail) { setSecondaryEmailError(''); return; }
     const val = secondaryEmail.toLowerCase().trim();
