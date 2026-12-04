@@ -2231,7 +2231,7 @@ const handleRegisterPet = async (e) => {
   </div>
 )}
 
-{/* Delete Confirmation Modal */}
+{/* Delete Confirmation Modal  */}
       <ConfirmModal
         show={showDeleteModal} onHide={() => setShowDeleteModal(false)}
         color="#dc3545" icon="fa-trash" title={`Remove ${selectedPet?.name || 'this pet'}?`}
