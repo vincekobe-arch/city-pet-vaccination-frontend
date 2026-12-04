@@ -814,7 +814,6 @@ const loadBatchAvailability = async (inventoryId, scheduleId = null) => {
   };
 
 const hasEventFormData = () => {
-    if (modalMode === 'edit') return false;
     if (formData.schedule_type) return true;
     if (formData.title?.trim()) return true;
     if (formData.scheduled_date) return true;
@@ -1008,7 +1007,7 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
 };
 
   const handleCloseModal = (force = false) => {
-    if (!force && modalMode === 'create' && hasEventFormData()) {
+    if (!force && hasEventFormData()) {
       setShowEventDiscardConfirm(true);
       return;
     }
