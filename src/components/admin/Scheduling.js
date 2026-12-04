@@ -434,8 +434,6 @@ const itemsPerPage = 10;
   `;
   
   useEffect(() => {
-    console.log('Current user:', user);
-    console.log('Assigned barangay ID:', user?.assigned_barangay_id);
   }, []);
 
   useEffect(() => {
@@ -448,7 +446,12 @@ const itemsPerPage = 10;
     loadPage(currentPage);
   }, [currentPage]);
 
+  const isFirstFilterRun = useRef(true);
   useEffect(() => {
+    if (isFirstFilterRun.current) {
+      isFirstFilterRun.current = false;
+      return;
+    }
     setSchedulePageCache({});
     if (currentPage === 1) {
       loadPage(1, true);
@@ -832,7 +835,6 @@ const hasEventFormData = () => {
     setError('');
     
     const defaultBarangayId = user?.assigned_barangay_id ? String(user.assigned_barangay_id) : '';
-    console.log('User assigned barangay ID:', defaultBarangayId);
     
     if (mode === 'edit' && schedule) {
   let vacTypes = {};
@@ -1297,7 +1299,6 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
         dataToSubmit.pet_types_allowed = formData.pet_types_allowed;
       }
 
-      console.log('Submitting data:', dataToSubmit);
 
       let savedScheduleId;
       if (modalMode === 'edit' && selectedSchedule) {
@@ -1310,7 +1311,6 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
         // Try both res.data.id and res.data.schedule_id as fallback
                 savedScheduleId = res.data.id || res.data.schedule_id || null;
 
-        console.log('📅 Created schedule ID:', savedScheduleId, '| Full response:', res.data);
         setSuccess(`${getScheduleTypeLabel(formData.schedule_type)} schedule created successfully!`);
       }
 
@@ -1330,16 +1330,12 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
           })
           .filter(a => a.inventory_id !== null);
 
-        console.log('💉 Saving allocations:', allocations, 'for schedule:', savedScheduleId);
         if (allocations.length > 0) {
           try {
             await inventoryAPI.saveScheduleAllocations(savedScheduleId, { allocations });
-            console.log('✅ Allocations saved successfully');
           } catch (allocErr) {
-            console.error('❌ Failed to save allocations:', allocErr.response?.data || allocErr);
+            console.error('Failed to save allocations:', allocErr.response?.data || allocErr);
           }
-        } else {
-          console.warn('⚠️ No allocations to save — scheduleAllocations:', scheduleAllocations, 'batchAllocations:', batchAllocations);
         }
       }
 
