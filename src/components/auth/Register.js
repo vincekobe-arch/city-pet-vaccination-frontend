@@ -69,6 +69,7 @@ const Register = () => {
 const [registeredUser, setRegisteredUser]       = useState(null);
 
 const fieldRefs = React.useRef({});
+const pendingNavRef = React.useRef('/');
 
 const scrollToField = (name) => {
   const el = fieldRefs.current[name];
@@ -623,7 +624,7 @@ const handleOtpPaste = (e) => {
 
                   {/* Back */}
                   <Button variant="link" onClick={() => {
-                    if (hasFormData) { setShowExitConfirm(true); }
+                    if (hasFormData) { pendingNavRef.current = '/'; setShowExitConfirm(true); }
                     else { navigate('/'); }
                   }} className="p-0 mb-4 text-decoration-none"
                     style={{ color:'#555', fontSize:'0.9rem', fontWeight:'600', display:'inline-flex', alignItems:'center', transition:'all 0.3s' }}
@@ -978,11 +979,14 @@ const handleOtpPaste = (e) => {
                     <div className="text-center">
                       <p style={{ color:'#9ca3af', fontSize:'0.9rem', marginBottom:0 }}>
                         Already have an account?{' '}
-                        <Link to="/login" className="text-decoration-none" style={{ color:'#ffc107', fontWeight:'700', transition:'all 0.3s' }}
-                          onMouseOver={e => { e.target.style.color='#ffb300'; }}
-                          onMouseOut={e  => { e.target.style.color='#ffc107'; }}>
+                        <button onClick={() => {
+                          if (hasFormData) { pendingNavRef.current = '/login'; setShowExitConfirm(true); }
+                          else { navigate('/login'); }
+                        }} style={{ background:'none', border:'none', padding:0, color:'#ffc107', fontWeight:'700', fontSize:'0.9rem', cursor:'pointer', transition:'all 0.3s' }}
+                          onMouseOver={e => { e.currentTarget.style.color='#ffb300'; }}
+                          onMouseOut={e  => { e.currentTarget.style.color='#ffc107'; }}>
                           Sign In <i className="fas fa-arrow-right ms-1" />
-                        </Link>
+                        </button>
                       </p>
                     </div>
 
@@ -998,6 +1002,58 @@ const handleOtpPaste = (e) => {
             </Col>
           </Row>
         </Container>
+
+        {/* ── Exit Confirmation Modal (Step 1 → leave page) ── */}
+        {showExitConfirm && (
+          <div style={{
+            position: 'fixed', inset: 0, zIndex: 99999,
+            background: 'rgba(0,0,0,0.45)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <div style={{
+              background: '#fff', borderRadius: '20px', padding: '2rem',
+              maxWidth: '400px', width: 'calc(100% - 2rem)',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+              textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+            }}>
+              <div style={{
+                width: '60px', height: '60px', borderRadius: '16px',
+                background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.5rem', color: '#ef4444',
+              }}>
+                <i className="fas fa-exclamation-triangle" />
+              </div>
+              <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Leave registration?</h5>
+              <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+                Your progress will be lost if you leave this page.
+              </p>
+              <div style={{ display: 'flex', gap: '0.65rem' }}>
+                <Button
+                  variant="link"
+                  onClick={() => setShowExitConfirm(false)}
+                  style={{
+                    flex: 1, height: '44px', borderRadius: '12px',
+                    border: '1.5px solid #e5e7eb', background: '#fff',
+                    color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                    textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                  Keep filling
+                </Button>
+                <Button
+                  onClick={() => { setShowExitConfirm(false); navigate(pendingNavRef.current || '/'); }}
+                  style={{
+                    flex: 1, height: '44px', borderRadius: '12px',
+                    border: 'none', background: '#ef4444',
+                    color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}>
+                  Leave page
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
