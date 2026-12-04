@@ -23,7 +23,8 @@ const EditProfile = ({ darkMode }) => {
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const [error, setError] = useState('');
+const [resetCredential, setResetCredential] = useState(null);
+const [copiedResetField, setCopiedResetField] = useState('');  const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -265,15 +266,34 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
     setResetting(true);
     setError('');
     try {
-      await api.put('/officials/reset-password', { password: 'password' });
-      showToast('Password reset to "password". Log in again with the new password.');
-      setFormData(prev => ({ ...prev, current_password: '', new_password: '', confirm_password: '' }));
+      const res = await api.put('/officials/reset-password');
+      const newPw = res.data?.password || '';
       setConfirmReset(false);
+      setResetCredential({ password: newPw });
     } catch (err) {
       setError(err.response?.data?.error || 'Reset failed. Please try again.');
     } finally {
       setResetting(false);
     }
+  };
+
+  // NEW — add this block
+const copyResetField = async (text, field) => {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta);
+        ta.focus(); ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedResetField(field);
+      setTimeout(() => setCopiedResetField(''), 1500);
+    } catch { /* ignore */ }
   };
 
   const hasUnsavedChanges = () => {
@@ -738,8 +758,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
             <div className="ep-panel-body">
               <div className="ep-danger-row">
                 <div className="ep-danger-text">
-                  Your password will be reset to <strong>"password"</strong>. Change it again right after you log back in.
-                </div>
+                  Your password will be reset to a secure random password. Save it somewhere safe — you won't see it again.                </div>
                 {!confirmReset && (
                   <button type="button" className="ep-btn danger" onClick={() => setConfirmReset(true)} disabled={loading || resetting}>
                     <i className="fas fa-undo" />Reset password
@@ -748,8 +767,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
               </div>
               {confirmReset && (
                 <div className="ep-confirm">
-                  <span><i className="fas fa-exclamation-circle me-2" />Reset your password to "password"?</span>
-                  <div className="d-flex gap-2">
+                  <span><i className="fas fa-exclamation-circle me-2" />Reset your password to a new random password?</span>                  <div className="d-flex gap-2">
                     <button type="button" className="ep-btn ghost" style={{ height: 36 }} onClick={() => setConfirmReset(false)} disabled={resetting}>Cancel</button>
                     <button type="button" className="ep-btn danger-solid" style={{ height: 36 }} onClick={handleResetDefault} disabled={resetting}>
                       {resetting ? <span className="ep-dots"><span /><span /><span /></span> : 'Yes, reset'}
@@ -761,6 +779,72 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
           </div>
         )}
       </Container>
+{resetCredential && (
+  <div style={{
+    position: 'fixed', inset: 0, zIndex: 1070,
+    background: 'rgba(0,0,0,0.45)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  }}>
+    <div style={{
+      background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem',
+      maxWidth: '460px', width: 'calc(100% - 2rem)',
+      boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+      textAlign: 'center', animation: 'epIn 0.3s ease-out',
+    }}>
+      <div style={{
+        width: '58px', height: '58px', borderRadius: '16px',
+        background: 'rgba(25,135,84,0.12)', margin: '0 auto 1rem',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: '1.5rem', color: '#198754',
+      }}>
+        <i className="fas fa-check-circle" />
+      </div>
+      <h5 style={{ fontWeight: '700', color: darkMode ? '#f0f0f0' : '#1a1a1a', marginBottom: '0.4rem' }}>Password reset successfully</h5>
+      <p style={{ fontSize: '0.88rem', color: darkMode ? '#9a9a9a' : '#6b7280', lineHeight: 1.55, marginBottom: '1.25rem' }}>
+        Your new password is shown below. Copy it now — it won't be shown again.
+      </p>
+
+      <div style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem',
+        padding: '0.65rem 0.85rem', border: `1.5px solid ${darkMode ? '#2f2f2f' : '#e5e7eb'}`,
+        borderRadius: '10px', background: darkMode ? '#1a1a1a' : '#fafbfc',
+        marginBottom: '1.5rem', textAlign: 'left',
+      }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#9ca3af', marginBottom: '0.2rem' }}>New password</div>
+          <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: '1rem', fontWeight: 600, color: darkMode ? '#f0f0f0' : '#1f2328', wordBreak: 'break-all' }}>
+            {resetCredential.password}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => copyResetField(resetCredential.password, 'pw')}
+          style={{
+            flexShrink: 0, border: 'none', borderRadius: '8px', padding: '0.4rem 0.7rem',
+            background: copiedResetField === 'pw' ? '#198754' : (darkMode ? '#262626' : '#f3f4f6'),
+            color: copiedResetField === 'pw' ? '#fff' : (darkMode ? '#f0f0f0' : '#1f2328'),
+            fontSize: '0.78rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.35rem',
+            transition: 'background 0.15s ease, color 0.15s ease', cursor: 'pointer',
+          }}
+        >
+          <i className={`fas ${copiedResetField === 'pw' ? 'fa-check' : 'fa-copy'}`} />
+          {copiedResetField === 'pw' ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+
+      <button
+        onClick={() => { setResetCredential(null); setCopiedResetField(''); }}
+        style={{
+          width: '100%', height: '44px', borderRadius: '12px',
+          border: 'none', background: '#ffc107',
+          color: '#1f2328', fontWeight: '700', fontSize: '0.9rem',
+          cursor: 'pointer',
+        }}>
+        Done
+      </button>
+    </div>
+  </div>
+)}
 
       {showDiscardConfirm && (
         <div style={{
