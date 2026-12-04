@@ -711,6 +711,7 @@ const Reports = () => {
   const [selectedReport, setSelectedReport] = useState(null);
   const [showDropdown, setShowDropdown] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+const [showSubmitDiscardConfirm, setShowSubmitDiscardConfirm] = useState(false);
 
   // Image upload states
   const [imageFiles, setImageFiles]     = useState([]);
@@ -1284,7 +1285,19 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
 
   const [formFieldErrors, setFormFieldErrors] = useState({});
 
-  const handleFormChange = (e) => {
+  const hasSubmitFormData = () => {
+  if (formData.report_type) return true;
+  if (formData.address || formData.phone_number || formData.description) return true;
+  if (imageFiles.length > 0) return true;
+  if (formLat || formLng) return true;
+  if (isLostForm) {
+    if (lostForm.pet_name || lostForm.species || lostForm.color || lostForm.breed) return true;
+    if (lostPhoto) return true;
+  }
+  return false;
+};
+
+const handleFormChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
     if (submitError) setSubmitError('');
@@ -2110,8 +2123,10 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
         </Modal>
 
         {/* ======================== SUBMIT REPORT MODAL ======================== */}
-        <Modal show={showSubmitModal} onHide={() => !submitLoading && setShowSubmitModal(false)} backdrop="static" dialogClassName="rm-modal" className="rp-zoom-modal" scrollable>
-          <Modal.Header closeButton className="rm-head">
+        <Modal show={showSubmitModal} onHide={() => {
+  if (submitLoading) return;
+  if (hasSubmitFormData()) { setShowSubmitDiscardConfirm(true); } else { setShowSubmitModal(false); }
+}} backdrop="static" dialogClassName="rm-modal" className="rp-zoom-modal" scrollable>          <Modal.Header closeButton className="rm-head">
             <div className="rm-head-main">
               <div className="rm-head-ic"><i className="fas fa-flag" /></div>
               <div>
@@ -2305,12 +2320,12 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
             <div className="rm-section">
               <div className="rm-section-title"><i className="fas fa-align-left" />{isLostForm ? <>Description <span className="rm-req">*</span></> : 'Details'}</div>
               <Form.Control className="rm-input" as="textarea" rows={3} name="description" value={formData.description}
-                maxLength={50}
+                maxLength={120}
                 onChange={handleFormChange}
                 placeholder={isLostForm
                   ? 'Size, collar, marks, behavior, how it got lost, and anything that helps people recognize your pet.'
                   : 'What happened? Describe the animal, the incident, and anything else that can help.'}
-                disabled={submitLoading} />
+                disabled={submitLoading} style={{ resize: 'none' }} />
             </div>
 
             {/* Lost pet: one optional photo */}
@@ -2354,7 +2369,9 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
             )}
           </Modal.Body>
           <Modal.Footer className="rm-foot">
-            <button type="button" className="rp-btn ghost lg" onClick={() => setShowSubmitModal(false)} disabled={submitLoading}>Cancel</button>
+            <button type="button" className="rp-btn ghost lg" onClick={() => {
+              if (hasSubmitFormData()) { setShowSubmitDiscardConfirm(true); } else { setShowSubmitModal(false); }
+            }} disabled={submitLoading}>Cancel</button>
             <button type="button" className="rp-btn primary lg" disabled={submitLoading}
               onClick={() => {
                 if (!formData.report_type)         { setSubmitError('Please select a report type.');    return; }
@@ -2712,6 +2729,69 @@ const [lightboxZoom, setLightboxZoom] = useState(1);
             );
           })()}
         </Modal>
+     {showSubmitDiscardConfirm && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100000,
+          background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div style={{
+            background: '#fff', borderRadius: '20px', padding: '2rem',
+            maxWidth: '400px', width: 'calc(100% - 2rem)',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+          }}>
+            <div style={{
+              width: '60px', height: '60px', borderRadius: '16px',
+              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.5rem', color: '#ef4444',
+            }}>
+              <i className="fas fa-exclamation-triangle" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this report?</h5>
+            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+              You have unsaved information. If you close now, everything you entered will be lost.
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                onClick={() => setShowSubmitDiscardConfirm(false)}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: '1.5px solid #e5e7eb', background: '#fff',
+                  color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Keep editing
+              </button>
+              <button
+                onClick={() => {
+                  setShowSubmitDiscardConfirm(false);
+                  setShowSubmitModal(false);
+                  setFormData({ report_type: '', barangay_id: '', address: '', phone_number: '', description: '' });
+                  setImageFiles([]);
+                  setImagePreviews([]);
+                  setFormLat(null);
+                  setFormLng(null);
+                  setLostForm({ ...EMPTY_LOST });
+                  setLostPhoto(null);
+                  setLostPhotoPreview('');
+                  setTermsAccepted(false);
+                  setSubmitError('');
+                }}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: 'none', background: '#ef4444',
+                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       </Container>
     </>
   );

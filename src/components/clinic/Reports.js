@@ -648,6 +648,8 @@ const ClinicReports = () => {
   const [formLat, setFormLat] = useState(null);
   const [formLng, setFormLng] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const [showEditDiscardConfirm, setShowEditDiscardConfirm] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
   const [statusFilter, setStatusFilter] = useState('all');
@@ -1075,6 +1077,30 @@ const ClinicReports = () => {
     setShowModal(true);
   };
 
+  const hasSubmitFormData = () => {
+    if (formData.barangay_id) return true;
+    if (formData.phone_number) return true;
+    if (formData.description) return true;
+    if (imageFiles.length > 0) return true;
+    if (formLat || formLng) return true;
+    return false;
+  };
+  const requestCloseSubmitModal = () => {
+    if (!submitLoading && hasSubmitFormData()) { setShowDiscardConfirm(true); return; }
+    if (!submitLoading) setShowModal(false);
+  };
+
+  const hasEditFormData = () => {
+    if (!reportToEdit) return false;
+    return editData.address !== (reportToEdit.address || '')
+      || editData.phone_number !== (reportToEdit.phone_number || '')
+      || editData.description !== (reportToEdit.description || '');
+  };
+  const requestCloseEditModal = () => {
+    if (!editLoading && hasEditFormData()) { setShowEditDiscardConfirm(true); return; }
+    if (!editLoading) setShowEditModal(false);
+  };
+
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
     const MAX = 3;
@@ -1436,7 +1462,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
         )}
 
         {/* ======================== SUBMIT MODAL ======================== */}
-        <Modal show={showModal} onHide={() => !submitLoading && setShowModal(false)} backdrop="static" dialogClassName="rm-modal" className="rp-zoom-modal" scrollable>
+        <Modal show={showModal} onHide={requestCloseSubmitModal} backdrop="static" dialogClassName="rm-modal" className="rp-zoom-modal" scrollable>
           <Modal.Header closeButton className="rm-head" style={{ '--c': '#dc3545' }}>
             <div className="rm-head-main">
               <div className="rm-head-ic danger"><i className="fas fa-biohazard" /></div>
@@ -1523,7 +1549,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
             <div className="rm-section">
               <div className="rm-section-title"><i className="fas fa-align-left" />Case details</div>
               <Form.Control className="rm-input" as="textarea" rows={3} name="description" value={formData.description}
-                onChange={handleFormChange} placeholder="Describe the animal, symptoms observed, date of exposure, patient info (if any)…" maxLength={50} disabled={submitLoading} />
+                onChange={handleFormChange} placeholder="Describe the animal, symptoms observed, date of exposure, patient info (if any)…" maxLength={120} disabled={submitLoading} style={{ resize: 'none' }} />
             </div>
 
             {/* Photos */}
@@ -1547,7 +1573,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
             </div>
           </Modal.Body>
           <Modal.Footer className="rm-foot">
-            <button type="button" className="rp-btn ghost lg" onClick={() => setShowModal(false)} disabled={submitLoading}>Cancel</button>
+            <button type="button" className="rp-btn ghost lg" onClick={requestCloseSubmitModal} disabled={submitLoading}>Cancel</button>
             <button type="button" className="rp-btn primary lg" disabled={submitLoading}
               onClick={() => {
                 if (!formLat || !formLng)          { setSubmitError('Please pin a location on the map.'); return; }
@@ -1664,8 +1690,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
         </Modal>
 
         {/* ======================== EDIT MODAL ======================== */}
-        <Modal show={showEditModal} onHide={() => !editLoading && setShowEditModal(false)} backdrop="static" dialogClassName="rm-modal" className="rp-zoom-modal" scrollable>
-          <Modal.Header closeButton className="rm-head">
+        <Modal show={showEditModal} onHide={requestCloseEditModal} backdrop="static" dialogClassName="rm-modal" className="rp-zoom-modal" scrollable>          <Modal.Header closeButton className="rm-head">
             <div className="rm-head-main">
               <div className="rm-head-ic"><i className="fas fa-pen" /></div>
               <div style={{ minWidth: 0 }}>
@@ -1722,7 +1747,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
                 <Form.Control className="rm-input" as="textarea" rows={3} value={editData.description}
                   onChange={e => setEditData(prev => ({ ...prev, description: e.target.value }))}
                   placeholder="Describe the animal, symptoms observed, date of exposure, patient info (if any)…"
-                  maxLength={50} disabled={editLoading} />
+                  maxLength={120} disabled={editLoading} style={{ resize: 'none' }} />
               </div>
 
               {reportToEdit?.latitude && reportToEdit?.longitude && (
@@ -1736,7 +1761,7 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
               )}
             </Modal.Body>
             <Modal.Footer className="rm-foot">
-              <button type="button" className="rp-btn ghost lg" onClick={() => setShowEditModal(false)} disabled={editLoading}>Cancel</button>
+              <button type="button" className="rp-btn ghost lg" onClick={requestCloseEditModal} disabled={editLoading}>Cancel</button>
               <button type="submit" className="rp-btn primary lg" disabled={editLoading}>
                 {editLoading ? <><i className="fas fa-circle-notch fa-spin" />Saving…</> : <><i className="fas fa-save" />Save changes</>}
               </button>
@@ -1831,6 +1856,106 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
             );
           })()}
         </Modal>
+
+        {showDiscardConfirm && (
+          <div style={{
+            position: 'fixed', inset: 0, zIndex: 1070,
+            background: 'rgba(0,0,0,0.45)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <div style={{
+              background: '#fff', borderRadius: '20px', padding: '2rem',
+              maxWidth: '400px', width: 'calc(100% - 2rem)',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+              textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+            }}>
+              <div style={{
+                width: '60px', height: '60px', borderRadius: '16px',
+                background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.5rem', color: '#ef4444',
+              }}>
+                <i className="fas fa-exclamation-triangle" />
+              </div>
+              <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this report?</h5>
+              <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+                You have unsaved selections. If you close now, everything you entered will be lost.
+              </p>
+              <div style={{ display: 'flex', gap: '0.65rem' }}>
+                <button
+                  onClick={() => setShowDiscardConfirm(false)}
+                  style={{
+                    flex: 1, height: '44px', borderRadius: '12px',
+                    border: '1.5px solid #e5e7eb', background: '#fff',
+                    color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                    cursor: 'pointer',
+                  }}>
+                  Keep editing
+                </button>
+                <button
+                  onClick={() => { setShowDiscardConfirm(false); setShowModal(false); }}
+                  style={{
+                    flex: 1, height: '44px', borderRadius: '12px',
+                    border: 'none', background: '#ef4444',
+                    color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                    cursor: 'pointer',
+                  }}>
+                  Discard
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showEditDiscardConfirm && (
+          <div style={{
+            position: 'fixed', inset: 0, zIndex: 1070,
+            background: 'rgba(0,0,0,0.45)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+          }}>
+            <div style={{
+              background: '#fff', borderRadius: '20px', padding: '2rem',
+              maxWidth: '400px', width: 'calc(100% - 2rem)',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+              textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+            }}>
+              <div style={{
+                width: '60px', height: '60px', borderRadius: '16px',
+                background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: '1.5rem', color: '#ef4444',
+              }}>
+                <i className="fas fa-exclamation-triangle" />
+              </div>
+              <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard these changes?</h5>
+              <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+                You have unsaved changes. If you close now, everything you edited will be lost.
+              </p>
+              <div style={{ display: 'flex', gap: '0.65rem' }}>
+                <button
+                  onClick={() => setShowEditDiscardConfirm(false)}
+                  style={{
+                    flex: 1, height: '44px', borderRadius: '12px',
+                    border: '1.5px solid #e5e7eb', background: '#fff',
+                    color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                    cursor: 'pointer',
+                  }}>
+                  Keep editing
+                </button>
+                <button
+                  onClick={() => { setShowEditDiscardConfirm(false); setShowEditModal(false); }}
+                  style={{
+                    flex: 1, height: '44px', borderRadius: '12px',
+                    border: 'none', background: '#ef4444',
+                    color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                    cursor: 'pointer',
+                  }}>
+                  Discard
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </Container>
     </>
   );

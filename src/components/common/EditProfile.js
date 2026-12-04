@@ -27,8 +27,15 @@ const EditProfile = ({ darkMode }) => {
   const [success, setSuccess] = useState('');
   const [passwordErrors, setPasswordErrors] = useState([]);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [showPasswords, setShowPasswords] = useState({ current: false, new: false, confirm: false });
-
+const [showPasswords, setShowPasswords] = useState({ current: false, new: false, confirm: false });
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
+  const initialFormRef = useRef({
+    first_name: user?.first_name || '',
+    middle_name: user?.middle_name || '',
+    last_name: user?.last_name || '',
+    phone: user?.phone || '',
+    secondary_email: user?.secondary_email || '',
+  });
   const [secondaryEmailChecking, setSecondaryEmailChecking] = useState(false);
   const [secondaryEmailOk, setSecondaryEmailOk] = useState(false);
 
@@ -236,6 +243,17 @@ const EditProfile = ({ darkMode }) => {
       setFormData(prev => ({ ...prev, current_password: '', new_password: '', confirm_password: '' }));
       setPasswordErrors([]);
       setShowPasswords({ current: false, new: false, confirm: false });
+      if (canEditProfile) {
+        initialFormRef.current = {
+          first_name: formData.first_name,
+          middle_name: formData.middle_name,
+          last_name: formData.last_name,
+          phone: formData.phone,
+          secondary_email: formData.secondary_email.trim().toLowerCase() || '',
+        };
+      } else {
+        initialFormRef.current = { ...initialFormRef.current, secondary_email: formData.secondary_email.trim().toLowerCase() || '' };
+      }
     } catch (err) {
       setError(err.response?.data?.error || 'Update failed. Please try again.');
     } finally {
@@ -258,7 +276,20 @@ const EditProfile = ({ darkMode }) => {
     }
   };
 
-  const handleBack = () => {
+  const hasUnsavedChanges = () => {
+    const base = initialFormRef.current;
+    if (canEditProfile) {
+      if (formData.first_name !== base.first_name) return true;
+      if (formData.middle_name !== base.middle_name) return true;
+      if (formData.last_name !== base.last_name) return true;
+      if (formData.phone !== base.phone) return true;
+    }
+    if (formData.secondary_email !== base.secondary_email) return true;
+    if (formData.current_password || formData.new_password || formData.confirm_password) return true;
+    return false;
+  };
+
+  const doNavigateBack = () => {
     const el = document.getElementById('edit-profile-page');
     if (el) {
       el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
@@ -268,6 +299,11 @@ const EditProfile = ({ darkMode }) => {
     } else {
       navigate(from);
     }
+  };
+
+  const handleBack = () => {
+    if (hasUnsavedChanges()) { setShowDiscardConfirm(true); return; }
+    doNavigateBack();
   };
 
   // Password strength
@@ -725,6 +761,56 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
           </div>
         )}
       </Container>
+
+      {showDiscardConfirm && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 1070,
+          background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div style={{
+            background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem',
+            maxWidth: '400px', width: 'calc(100% - 2rem)',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+            textAlign: 'center', animation: 'epIn 0.3s ease-out',
+          }}>
+            <div style={{
+              width: '60px', height: '60px', borderRadius: '16px',
+              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.5rem', color: '#ef4444',
+            }}>
+              <i className="fas fa-exclamation-triangle" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: darkMode ? '#f0f0f0' : '#1a1a1a', marginBottom: '0.4rem' }}>Discard your changes?</h5>
+            <p style={{ fontSize: '0.88rem', color: darkMode ? '#9a9a9a' : '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+              You have unsaved changes. If you leave now, everything you entered will be lost.
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                onClick={() => setShowDiscardConfirm(false)}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: `1.5px solid ${darkMode ? '#2f2f2f' : '#e5e7eb'}`, background: darkMode ? '#1a1a1a' : '#fff',
+                  color: darkMode ? '#f0f0f0' : '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Keep editing
+              </button>
+              <button
+                onClick={() => { setShowDiscardConfirm(false); doNavigateBack(); }}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: 'none', background: '#ef4444',
+                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

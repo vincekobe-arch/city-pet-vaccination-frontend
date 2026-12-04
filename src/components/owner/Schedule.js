@@ -110,7 +110,7 @@ const [showDropdown, setShowDropdown] = useState(null);
 const [floatingSuccess, setFloatingSuccess] = useState('');
   const [compatiblePets, setCompatiblePets] = useState([]);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [petToCancel, setPetToCancel] = useState(null);
+const [showRegisterDiscardConfirm, setShowRegisterDiscardConfirm] = useState(false);  const [petToCancel, setPetToCancel] = useState(null);
   const [currentRegistrations, setCurrentRegistrations] = useState([]);
   const [vaccineToCancel, setVaccineToCancel] = useState(null);
   const [selectedVaccinesToCancel, setSelectedVaccinesToCancel] = useState({});
@@ -2280,9 +2280,14 @@ const getVaccineDetails = (schedule) => {
       {/* Registration Modal */}
       {/* Registration Modal — seminars use a small centered confirmation; other events use the pet picker */}
       <Modal
-        show={showRegisterModal}
-        onHide={() => setShowRegisterModal(false)}
-        size={scheduleType === 'seminar' ? undefined : 'lg'}
+  show={showRegisterModal}
+  onHide={() => {
+    if (scheduleType === 'seminar') { setShowRegisterModal(false); return; }
+    const hasSelection = compatiblePets.some(p => p.selectedVaccines !== undefined && p.selectedVaccines.length > 0)
+      || registrationData.pets_registered.length > 0;
+    if (hasSelection) { setShowRegisterDiscardConfirm(true); } else { setShowRegisterModal(false); }
+  }}
+  size={scheduleType === 'seminar' ? undefined : 'lg'}
         centered={scheduleType === 'seminar'}
         dialogClassName={scheduleType === 'seminar' ? undefined : 'rg-modal'}
         backdrop="static"
@@ -2610,8 +2615,11 @@ const getVaccineDetails = (schedule) => {
                   {usesPetPicker && selectedCount > 0 ? <><strong>{selectedCount}</strong> pet{selectedCount > 1 ? 's' : ''} selected</> : ''}
                 </span>
                 <div className="d-flex gap-2 rg-foot-btns">
-                  <button type="button" className="ev-btn ghost" onClick={() => setShowRegisterModal(false)} disabled={registerLoading}>Cancel</button>
-                  <button type="submit" className="ev-btn primary" disabled={submitDisabled}>
+<button type="button" className="ev-btn ghost" onClick={() => {
+                    const hasSelection = compatiblePets.some(p => p.selectedVaccines !== undefined && p.selectedVaccines.length > 0)
+                      || registrationData.pets_registered.length > 0;
+                    if (hasSelection) { setShowRegisterDiscardConfirm(true); } else { setShowRegisterModal(false); }
+                  }} disabled={registerLoading}>Cancel</button>                  <button type="submit" className="ev-btn primary" disabled={submitDisabled}>
                     {registerLoading ? <WaveDots /> : <><i className="fas fa-check" /> Confirm registration</>}
                   </button>
                 </div>
@@ -2622,8 +2630,64 @@ const getVaccineDetails = (schedule) => {
         </Form>
       </Modal>
 
-      {/* Cancel Confirmation Modal */}
-      <Modal show={showCancelConfirm} onHide={() => !registerLoading && closeCancelConfirm()} centered dialogClassName="ev-modal sm" className="ev-zoom-modal">
+{/* Register Discard Confirmation */}
+      {showRegisterDiscardConfirm && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100000,
+          background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div style={{
+            background: '#fff', borderRadius: '20px', padding: '2rem',
+            maxWidth: '400px', width: 'calc(100% - 2rem)',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+          }}>
+            <div style={{
+              width: '60px', height: '60px', borderRadius: '16px',
+              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.5rem', color: '#ef4444',
+            }}>
+              <i className="fas fa-exclamation-triangle" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard selection?</h5>
+            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+              You have selected pets or vaccines. If you close now, your selections will be lost.
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                onClick={() => setShowRegisterDiscardConfirm(false)}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: '1.5px solid #e5e7eb', background: '#fff',
+                  color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Keep selecting
+              </button>
+              <button
+                onClick={() => {
+                  setShowRegisterDiscardConfirm(false);
+                  setShowRegisterModal(false);
+                  setCompatiblePets([]);
+                  setRegistrationData({ pets_registered: [], special_requests: '', notes: '' });
+                  setRegisterError('');
+                }}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: 'none', background: '#ef4444',
+                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Confirmation Modal */}      <Modal show={showCancelConfirm} onHide={() => !registerLoading && closeCancelConfirm()} centered dialogClassName="ev-modal sm" className="ev-zoom-modal">
         {(() => {
           const target = vaccineToCancel || petToCancel;
           const pet = target?.petId ? compatiblePets.find(p => p.id === target.petId) : null;
