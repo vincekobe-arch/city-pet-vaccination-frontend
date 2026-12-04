@@ -1015,6 +1015,7 @@ const handleOtpPaste = (e) => {
               maxWidth: '400px', width: 'calc(100% - 2rem)',
               boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
               textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+              zoom: '0.75',
             }}>
               <div style={{
                 width: '60px', height: '60px', borderRadius: '16px',
@@ -1349,6 +1350,7 @@ const handleOtpPaste = (e) => {
             maxWidth: '400px', width: 'calc(100% - 2rem)',
             boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
             textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+            zoom: '0.75',
           }}>
             <div style={{
               width: '60px', height: '60px', borderRadius: '16px',
