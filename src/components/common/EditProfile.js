@@ -765,16 +765,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
                   </button>
                 )}
               </div>
-              {confirmReset && (
-                <div className="ep-confirm">
-                  <span><i className="fas fa-exclamation-circle me-2" />Reset your password to a new random password?</span>                  <div className="d-flex gap-2">
-                    <button type="button" className="ep-btn ghost" style={{ height: 36 }} onClick={() => setConfirmReset(false)} disabled={resetting}>Cancel</button>
-                    <button type="button" className="ep-btn danger-solid" style={{ height: 36 }} onClick={handleResetDefault} disabled={resetting}>
-                      {resetting ? <span className="ep-dots"><span /><span /><span /></span> : 'Yes, reset'}
-                    </button>
-                  </div>
-                </div>
-              )}
+              
             </div>
           </div>
         )}
@@ -786,6 +777,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   }}>
     <div style={{
+      zoom: 0.75,
       background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem',
       maxWidth: '460px', width: 'calc(100% - 2rem)',
       boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
@@ -842,6 +834,61 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
         }}>
         Done
       </button>
+    </div>
+  </div>
+)}
+{confirmReset && (
+  <div style={{
+    position: 'fixed', inset: 0, zIndex: 1070,
+    background: 'rgba(0,0,0,0.45)',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  }}>
+    <div style={{
+      zoom: 0.75,
+      background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem',
+      maxWidth: '400px', width: 'calc(100% - 2rem)',
+      boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+      textAlign: 'center', animation: 'epIn 0.3s ease-out',
+    }}>
+      <div style={{
+        width: '60px', height: '60px', borderRadius: '16px',
+        background: 'rgba(220,53,69,0.12)', margin: '0 auto 1rem',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: '1.5rem', color: '#dc3545',
+      }}>
+        <i className="fas fa-undo" />
+      </div>
+      <h5 style={{ fontWeight: '700', color: darkMode ? '#f0f0f0' : '#1a1a1a', marginBottom: '0.4rem' }}>Reset your password?</h5>
+      <p style={{ fontSize: '0.88rem', color: darkMode ? '#9a9a9a' : '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+        Your current password will stop working. A new random password will be generated — save it somewhere safe.
+      </p>
+      <div style={{ display: 'flex', gap: '0.65rem' }}>
+        <button
+          onClick={() => setConfirmReset(false)}
+          disabled={resetting}
+          style={{
+            flex: 1, height: '44px', borderRadius: '12px',
+            border: `1.5px solid ${darkMode ? '#2f2f2f' : '#e5e7eb'}`, background: darkMode ? '#1a1a1a' : '#fff',
+            color: darkMode ? '#f0f0f0' : '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+            cursor: 'pointer', opacity: resetting ? 0.6 : 1,
+          }}>
+          Cancel
+        </button>
+        <button
+          onClick={handleResetDefault}
+          disabled={resetting}
+          style={{
+            flex: 1, height: '44px', borderRadius: '12px',
+            border: 'none', background: '#dc3545',
+            color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+            cursor: 'pointer', opacity: resetting ? 0.6 : 1,
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem',
+          }}>
+          {resetting
+            ? <span className="ep-dots"><span /><span /><span /></span>
+            : <><i className="fas fa-undo" />Yes, reset</>}
+        </button>
+      </div>
     </div>
   </div>
 )}
