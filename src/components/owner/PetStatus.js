@@ -1070,6 +1070,10 @@ useEffect(() => {
 
   const handleUpdatePet = async (e) => {
     e.preventDefault();
+    if (!editFormData.breed || !editFormData.breed.trim()) {
+      setUpdateError('Breed is required.');
+      return;
+    }
     setUpdateLoading(true);
     setUpdateError('');
     setUpdateSuccess('');
@@ -1735,9 +1739,9 @@ const handleRegisterPet = async (e) => {
 
               <Row className="g-3 mb-3">
                 <Col md={6}>
-                  <Form.Label className="pm-label">Breed</Form.Label>
+                  <Form.Label className="pm-label">Breed <span className="pm-req">*</span></Form.Label>
                   <Form.Select className="pm-input" name="breed" value={registerFormData.breed} onChange={handleRegisterFormChange}
-                    disabled={registerLoading || !registerFormData.species}>
+                    disabled={registerLoading || !registerFormData.species} required>
                     <option value="">{registerFormData.species ? 'Select breed' : 'Select pet type first'}</option>
                     {getBreedOptions().map(breed => <option key={breed} value={breed}>{breed}</option>)}
                     <option value="mixed">Mixed Breed</option>
@@ -1806,7 +1810,7 @@ const handleRegisterPet = async (e) => {
 
             <div className="pm-section mb-0">
               <div className="pm-section-title"><i className="fas fa-notes-medical" />Special notes</div>
-              <Form.Control className="pm-input" as="textarea" rows={3} name="special_notes" value={registerFormData.special_notes}
+              <Form.Control className="pm-input" type="text" name="special_notes" value={registerFormData.special_notes}
                 onChange={handleRegisterFormChange} disabled={registerLoading} maxLength={50}
                 placeholder="Medical conditions, allergies, behavior, or anything the vet should know…" />
             </div>
@@ -1996,7 +2000,7 @@ const handleRegisterPet = async (e) => {
                   )}
                 </Col>
                 <Col md={6}>
-                  <Form.Label className="pm-label">Breed</Form.Label>
+                  <Form.Label className="pm-label">Breed <span className="pm-req">*</span></Form.Label>
                   <Form.Select className="pm-input" name="breed" value={
                     (() => {
                       const allBreeds = [...commonDogBreeds, ...commonCatBreeds, 'Mixed Breed', 'Unknown'];
@@ -2022,7 +2026,7 @@ const handleRegisterPet = async (e) => {
                   {(editFormData._breedOther || (editFormData.breed && !['Mixed Breed', 'Unknown', ...commonDogBreeds, ...commonCatBreeds].includes(editFormData.breed))) && (
                     <Form.Control className="pm-input mt-2" type="text" name="breed"
                       value={editFormData.breed} onChange={handleEditFormChange}
-                      placeholder="Please specify breed" disabled={updateLoading} />
+                      placeholder="Please specify breed" disabled={updateLoading} required />
                   )}
                 </Col>
                 <Col md={6}>
@@ -2092,7 +2096,7 @@ const handleRegisterPet = async (e) => {
             <span className="pm-foot-note">{!hasEditChanges && !updateLoading ? 'No changes yet' : ''}</span>
             <div className="pm-foot-btns">
               <button type="button" className="pt-btn ghost lg" onClick={() => { if (hasEditChanges) { setShowEditExitConfirm(true); } else { setShowEditModal(false); } }} disabled={updateLoading}>Cancel</button>
-              <button type="submit" className="pt-btn primary lg" disabled={updateLoading || !hasEditChanges}>
+              <button type="submit" className="pt-btn primary lg" disabled={updateLoading || !hasEditChanges || !editFormData.breed?.trim()}>
                 {updateLoading ? <WaveDots /> : <><i className="fas fa-save" />Save changes</>}
               </button>
             </div>
