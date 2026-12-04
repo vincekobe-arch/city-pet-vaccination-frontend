@@ -68,6 +68,7 @@ const AdminOwnerManagement = () => {
   const [ownerPets, setOwnerPets] = useState([]);
   const [viewLoading, setViewLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(null);
+  const [dropdownUp, setDropdownUp] = useState(false);
   const [showDeclineConfirm, setShowDeclineConfirm] = useState(false);
   const [lightbox, setLightbox] = useState(null);
 
@@ -440,6 +441,13 @@ const AdminOwnerManagement = () => {
       setStatsLoading(false);
     }
   };
+
+  useEffect(() => {
+  if (showDropdown === null) return;
+  const closeOnScroll = () => setShowDropdown(null);
+  window.addEventListener('scroll', closeOnScroll, true);
+  return () => window.removeEventListener('scroll', closeOnScroll, true);
+}, [showDropdown]);
 
   useEffect(() => {
     loadStats();
@@ -924,7 +932,13 @@ const loadPage = async (page, force = false, silent = false) => {
                             <button
                               type="button"
                               className={`cm-icon-btn${menuOpen ? ' on' : ''}`}
-                              onClick={() => setShowDropdown(menuOpen ? null : owner.user_id)}
+                              onClick={(e) => {
+  if (menuOpen) { setShowDropdown(null); return; }
+  const rect = e.currentTarget.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  setDropdownUp(spaceBelow < 260);
+  setShowDropdown(owner.user_id);
+}}
                               aria-label={`Options for ${firstName} ${lastName}`}
                               aria-expanded={menuOpen}
                             >
@@ -933,7 +947,7 @@ const loadPage = async (page, force = false, silent = false) => {
                             {menuOpen && (
                               <>
                                 <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                <div className="cm-menu" role="menu">
+                                <div className="cm-menu" role="menu" style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}>
                                   <button type="button" role="menuitem" className="cm-menu-item" onClick={() => handleViewOwner(owner)}>
                                     <i className="fas fa-eye" />View community
                                   </button>

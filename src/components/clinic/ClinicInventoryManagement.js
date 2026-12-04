@@ -105,6 +105,7 @@ export default function ClinicInventoryManagement() {
 
   // ellipsis dropdown
   const [showDropdown, setShowDropdown]   = useState(null);
+  const [dropdownUp, setDropdownUp] = useState(false);
 
   // ── Add modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -139,6 +140,13 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
 
   // ─── Load ─────────────────────────────────────────────────────────────────
   useEffect(() => { loadInventory(); }, []);
+
+  useEffect(() => {
+  if (showDropdown === null) return;
+  const closeOnScroll = () => setShowDropdown(null);
+  window.addEventListener('scroll', closeOnScroll, true);
+  return () => window.removeEventListener('scroll', closeOnScroll, true);
+}, [showDropdown]);
 
   useEffect(() => {
     if (!inventory.length) return;
@@ -1047,7 +1055,13 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
                               <button
                                 type="button"
                                 className={`iv-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={() => setShowDropdown(menuOpen ? null : item.id)}
+                                onClick={(e) => {
+  if (menuOpen) { setShowDropdown(null); return; }
+  const rect = e.currentTarget.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  setDropdownUp(spaceBelow < 220);
+  setShowDropdown(item.id);
+}}
                                 aria-label={`Options for ${item.item_name}`}
                                 aria-expanded={menuOpen}
                               >
@@ -1057,7 +1071,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="iv-menu" role="menu">
+                                  <div className="iv-menu" role="menu" style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}>
                                     <button type="button" role="menuitem" className="iv-menu-item success" onClick={() => { handleOpenRestock(item); setShowDropdown(null); }}>
                                       <i className="fas fa-plus" />Add stock
                                     </button>

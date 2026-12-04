@@ -111,6 +111,7 @@ const [pets, setPets] = useState([]);
   const [totalPets, setTotalPets] = useState(0);
   const [pageCache, setPageCache] = useState({});
   const [showDropdown, setShowDropdown] = useState(null);
+  const [dropdownUp, setDropdownUp] = useState(false);
   
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedPet, setSelectedPet] = useState(null);
@@ -777,7 +778,14 @@ const loadPage = async (page, force = false) => {
                               <button
                                 type="button"
                                 className={`pm-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={(e) => { e.stopPropagation(); setShowDropdown(menuOpen ? null : pet.id); }}
+                                onClick={(e) => {
+  e.stopPropagation();
+  if (menuOpen) { setShowDropdown(null); return; }
+  const rect = e.currentTarget.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  setDropdownUp(spaceBelow < 180);
+  setShowDropdown(pet.id);
+}}
                                 aria-label={`Options for ${pet.name}`}
                                 aria-expanded={menuOpen}
                               >
@@ -786,7 +794,7 @@ const loadPage = async (page, force = false) => {
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="pm-menu" role="menu">
+                                  <div className="pm-menu" role="menu" style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}>
                                     <button type="button" role="menuitem" className="pm-menu-item" onClick={() => { setShowDropdown(null); handleViewPet(pet); }}>
                                       <i className="fas fa-eye" />View details
                                     </button>

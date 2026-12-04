@@ -49,6 +49,7 @@ const [showAgeConfirmModal, setShowAgeConfirmModal] = useState(false);
     const [showViewModal, setShowViewModal] = useState(false);
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [showDropdown, setShowDropdown] = useState(null);
+    const [dropdownUp, setDropdownUp] = useState(false);
 
   const [editingRecord, setEditingRecord] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -443,6 +444,13 @@ useEffect(() => {
     useEffect(() => {
   setCurrentPage(1);
 }, [activeTab, filterSpecies, searchTerm, filterStatus, filterClinic]);
+
+useEffect(() => {
+  if (showDropdown === null) return;
+  const closeOnScroll = () => setShowDropdown(null);
+  window.addEventListener('scroll', closeOnScroll, true);
+  return () => window.removeEventListener('scroll', closeOnScroll, true);
+}, [showDropdown]);
 
 // Force batch display to sync when batches load for edit mode
 useEffect(() => {
@@ -1547,7 +1555,13 @@ const getSelectedPet = () => {
               <button
                 type="button"
                 className={`rm-icon-btn${menuOpen ? ' on' : ''}`}
-                onClick={() => setShowDropdown(menuOpen ? null : menuKey)}
+                onClick={(e) => {
+  if (menuOpen) { setShowDropdown(null); return; }
+  const rect = e.currentTarget.getBoundingClientRect();
+  const spaceBelow = window.innerHeight - rect.bottom;
+  setDropdownUp(spaceBelow < 260);
+  setShowDropdown(menuKey);
+}}
                 aria-label={`Options for ${record.pet_name}`}
                 aria-expanded={menuOpen}
               >
@@ -1556,7 +1570,7 @@ const getSelectedPet = () => {
               {menuOpen && (
                 <>
                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                  <div className="rm-menu" role="menu">
+                  <div className="rm-menu" role="menu" style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}>
                     <button type="button" role="menuitem" className="rm-menu-item" onClick={() => { setShowDropdown(null); handleViewRecord(record, type); }}>
                       <i className="fas fa-eye" />View details
                     </button>

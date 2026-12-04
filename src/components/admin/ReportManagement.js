@@ -732,6 +732,7 @@ const ReportManagement = () => {
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [selectedReport,  setSelectedReport]  = useState(null);
   const [showDropdown, setShowDropdown] = useState(null);
+  const [dropdownUp, setDropdownUp] = useState(false);
   const [actionTarget,    setActionTarget]    = useState(null);
 
   const [adminNotes,    setAdminNotes]    = useState('');
@@ -773,8 +774,8 @@ const [filterSource, setFilterSource] = useState('all');
   const [lostSearch, setLostSearch]           = useState('');
   const [lostBrgy, setLostBrgy]               = useState('all');
   const [lostPage, setLostPage]               = useState(1);
-  const [lostMenu, setLostMenu]               = useState(null);
-  const [selectedLost, setSelectedLost]       = useState(null);
+const [lostMenu, setLostMenu]               = useState(null);
+  const [lostMenuUp, setLostMenuUp]           = useState(false);  const [selectedLost, setSelectedLost]       = useState(null);
   const [lostAction, setLostAction]           = useState(null);   // { type: 'found' | 'lost' | 'remove', pet }
   const [lostActionLoading, setLostActionLoading] = useState(false);
   const [lostPhotoOpen, setLostPhotoOpen]     = useState(null);
@@ -1798,7 +1799,13 @@ const matchArchive = true;
                               <button
                                 type="button"
                                 className={`ra-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={() => setShowDropdown(menuOpen ? null : report.id)}
+                                onClick={(e) => {
+                                  if (menuOpen) { setShowDropdown(null); return; }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setDropdownUp(spaceBelow < 260);
+                                  setShowDropdown(report.id);
+                                }}
                                 aria-label="Report options"
                                 aria-expanded={menuOpen}
                               >
@@ -1807,7 +1814,11 @@ const matchArchive = true;
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="ra-menu" role="menu">
+                                  <div
+                                    className="ra-menu"
+                                    role="menu"
+                                    style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}
+                                  >
                                     <button type="button" role="menuitem" className="ra-menu-item" onClick={() => { setSelectedReport(report); setShowViewModal(true); setShowDropdown(null); }}>
                                       <i className="fas fa-eye" />View details
                                     </button>
@@ -1969,14 +1980,24 @@ const matchArchive = true;
                           <td className="mobile-hide"><div style={{ fontSize: '0.85rem' }}>{formatDate(p.created_at)}</div></td>
                           <td style={{ textAlign: 'right' }}>
                             <div style={{ position: 'relative', display: 'inline-block' }}>
-                              <button type="button" className={`ra-icon-btn${menuOpen ? ' on' : ''}`} onClick={() => setLostMenu(menuOpen ? null : p.id)}
+                              <button type="button" className={`ra-icon-btn${menuOpen ? ' on' : ''}`} onClick={(e) => {
+                                  if (menuOpen) { setLostMenu(null); return; }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setLostMenuUp(spaceBelow < 260);
+                                  setLostMenu(p.id);
+                                }}
                                 aria-label="Missing pet options" aria-expanded={menuOpen}>
                                 <i className="fas fa-ellipsis-v" />
                               </button>
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setLostMenu(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="ra-menu" role="menu">
+                                  <div
+                                    className="ra-menu"
+                                    role="menu"
+                                    style={lostMenuUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}
+                                  >
                                     <button type="button" role="menuitem" className="ra-menu-item" onClick={() => { setSelectedLost(p); setLostMenu(null); }}>
                                       <i className="fas fa-eye" />View details
                                     </button>

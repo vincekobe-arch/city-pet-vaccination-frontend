@@ -94,6 +94,7 @@ const [showDeleteModal, setShowDeleteModal] = useState(false);
 const [itemToDelete, setItemToDelete]       = useState(null);
 const [deleteLoading, setDeleteLoading]     = useState(false);
 const [showDropdown, setShowDropdown]       = useState(null);
+const [dropdownUp, setDropdownUp]           = useState(false);
 
 useEffect(() => {
   if (showDropdown === null) return;
@@ -1148,7 +1149,13 @@ const handleDeleteClick = (item) => {
                               <button
                                 type="button"
                                 className={`iv-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={() => setShowDropdown(menuOpen ? null : item.id)}
+                                onClick={(e) => {
+                                  if (menuOpen) { setShowDropdown(null); return; }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setDropdownUp(spaceBelow < 280);
+                                  setShowDropdown(item.id);
+                                }}
                                 aria-label={`Options for ${item.item_name}`}
                                 aria-expanded={menuOpen}
                               >
@@ -1158,7 +1165,11 @@ const handleDeleteClick = (item) => {
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="iv-menu" role="menu">
+                                  <div
+                                    className="iv-menu"
+                                    role="menu"
+                                    style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}
+                                  >
                                     <button type="button" role="menuitem" className="iv-menu-item success" onClick={() => { handleOpenRestock(item); setShowDropdown(null); }}>
                                       <i className="fas fa-plus" />Add stock
                                     </button>

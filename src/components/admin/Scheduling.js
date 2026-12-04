@@ -71,7 +71,7 @@ const [filterStatus, setFilterStatus] = useState('upcoming');
   const [expandedOwners, setExpandedOwners] = useState({});
 
   const [showDropdown, setShowDropdown] = useState(null);
-  
+  const [dropdownUp, setDropdownUp] = useState(false);
 
 const schedTypeChartRef    = useRef(null);
 const schedTypeChartObj    = useRef(null);
@@ -1599,7 +1599,13 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                               <button
                                 type="button"
                                 className={`em-icon-btn${menuOpen ? ' on' : ''}`}
-                                onClick={() => setShowDropdown(menuOpen ? null : menuKey)}
+                                onClick={(e) => {
+                                  if (menuOpen) { setShowDropdown(null); return; }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const spaceBelow = window.innerHeight - rect.bottom;
+                                  setDropdownUp(spaceBelow < 260);
+                                  setShowDropdown(menuKey);
+                                }}
                                 aria-label={`Options for ${schedule.title}`}
                                 aria-expanded={menuOpen}
                               >
@@ -1608,7 +1614,11 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                               {menuOpen && (
                                 <>
                                   <div onClick={() => setShowDropdown(null)} style={{ position: 'fixed', inset: 0, zIndex: 1049 }} />
-                                  <div className="em-menu" role="menu">
+                                  <div
+                                    className="em-menu"
+                                    role="menu"
+                                    style={dropdownUp ? { top: 'auto', bottom: 'calc(100% + 4px)', transformOrigin: 'bottom right' } : undefined}
+                                  >
                                     <button type="button" role="menuitem" className="em-menu-item" onClick={() => { setShowDropdown(null); handleOpenViewModal(schedule); }}>
                                       <i className="fas fa-eye" />View details
                                     </button>
