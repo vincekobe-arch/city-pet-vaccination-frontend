@@ -2033,11 +2033,14 @@ const handleRegisterPet = async (e) => {
                     <option value="unknown">Unknown</option>
                     <option value="other">Other</option>
                   </Form.Select>
-                  {(editFormData._breedOther || (editFormData.breed && !['Mixed Breed', 'Unknown', ...commonDogBreeds, ...commonCatBreeds].includes(editFormData.breed))) && (
-                    <Form.Control className="pm-input mt-2" type="text" name="breed"
-                      value={editFormData.breed} onChange={handleEditFormChange}
-                      placeholder="Please specify breed" disabled={updateLoading} required />
-                  )}
+                  {(editFormData._breedOther || (
+  editFormData.breed &&
+  !['Mixed Breed', 'Unknown', 'mixed', 'unknown', ...commonDogBreeds, ...commonCatBreeds].includes(editFormData.breed)
+)) && (
+  <Form.Control className="pm-input mt-2" type="text" name="breed"
+    value={editFormData.breed} onChange={handleEditFormChange}
+    placeholder="Please specify breed" disabled={updateLoading} required />
+)}
                 </Col>
                 <Col md={6}>
                   <Form.Label className="pm-label">Color</Form.Label>
