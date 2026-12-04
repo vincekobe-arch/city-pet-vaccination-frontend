@@ -2963,7 +2963,7 @@ return (
           background: 'rgba(0,0,0,0.45)',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <div style={{
+          <div className="sx-zoom-modal" style={{
             background: '#fff', borderRadius: '20px', padding: '2rem',
             maxWidth: '400px', width: 'calc(100% - 2rem)',
             boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
