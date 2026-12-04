@@ -53,6 +53,7 @@ const PetStatus = () => {
   const [error, setError] = useState('');
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showEditExitConfirm, setShowEditExitConfirm] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [editFormData, setEditFormData] = useState({});
@@ -1018,6 +1019,7 @@ useEffect(() => {
   const initial = {
     name: pet.name,
     breed: pet.breed || '',
+    color: pet.color || '',
     birth_date: pet.birth_date && pet.birth_date !== '0000-00-00' ? pet.birth_date : '',
     weight: pet.weight || '',
     special_notes: pet.special_notes || '',
@@ -1961,7 +1963,7 @@ const handleRegisterPet = async (e) => {
       </Modal>
 
       {/* Edit Pet Modal */}
-      <Modal show={showEditModal} onHide={() => setShowEditModal(false)} dialogClassName="pm-modal" className="pt-modal" scrollable>
+      <Modal show={showEditModal} onHide={() => { if (hasEditChanges) { setShowEditExitConfirm(true); } else { setShowEditModal(false); } }} dialogClassName="pm-modal" className="pt-modal" scrollable>
         <Form onSubmit={handleUpdatePet} style={{ display: 'contents' }}>
           <Modal.Header closeButton className="pm-head">
             <div className="pm-head-main">
@@ -1995,8 +1997,39 @@ const handleRegisterPet = async (e) => {
                 </Col>
                 <Col md={6}>
                   <Form.Label className="pm-label">Breed</Form.Label>
-                  <Form.Control className="pm-input" type="text" name="breed" value={editFormData.breed}
-                    onChange={handleEditFormChange} disabled={updateLoading} />
+                  <Form.Select className="pm-input" name="breed" value={
+                    (() => {
+                      const allBreeds = [...commonDogBreeds, ...commonCatBreeds, 'Mixed Breed', 'Unknown'];
+                      if (!editFormData.breed) return '';
+                      if (allBreeds.includes(editFormData.breed)) return editFormData.breed;
+                      return 'other';
+                    })()
+                  } onChange={(e) => {
+                    if (e.target.value === 'other') {
+                      setEditFormData(prev => ({ ...prev, breed: '', _breedOther: true }));
+                    } else {
+                      setEditFormData(prev => ({ ...prev, breed: e.target.value, _breedOther: false }));
+                    }
+                  }} disabled={updateLoading || !selectedPet?.species}>
+                    <option value="">{selectedPet?.species ? 'Select breed' : 'Select pet type first'}</option>
+                    {(selectedPet?.species === 'dog' ? commonDogBreeds : selectedPet?.species === 'cat' ? commonCatBreeds : []).map(b => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                    <option value="mixed">Mixed Breed</option>
+                    <option value="unknown">Unknown</option>
+                    <option value="other">Other</option>
+                  </Form.Select>
+                  {(editFormData._breedOther || (editFormData.breed && !['Mixed Breed', 'Unknown', ...commonDogBreeds, ...commonCatBreeds].includes(editFormData.breed))) && (
+                    <Form.Control className="pm-input mt-2" type="text" name="breed"
+                      value={editFormData.breed} onChange={handleEditFormChange}
+                      placeholder="Please specify breed" disabled={updateLoading} />
+                  )}
+                </Col>
+                <Col md={6}>
+                  <Form.Label className="pm-label">Color</Form.Label>
+                  <Form.Control className="pm-input" type="text" name="color" value={editFormData.color || ''}
+                    onChange={handleEditFormChange} disabled={updateLoading}
+                    placeholder="e.g. Brown, Black and white" />
                 </Col>
                 <Col md={6}>
                   <Form.Label className="pm-label">Birth date</Form.Label>
@@ -2049,7 +2082,7 @@ const handleRegisterPet = async (e) => {
 
             <div className="pm-section mb-0">
               <div className="pm-section-title"><i className="fas fa-notes-medical" />Special notes</div>
-              <Form.Control className="pm-input" as="textarea" rows={3} name="special_notes" value={editFormData.special_notes}
+              <Form.Control className="pm-input" type="text" name="special_notes" value={editFormData.special_notes}
                 onChange={handleEditFormChange} disabled={updateLoading} maxLength={50}
                 placeholder="Medical conditions, allergies, behavior, or anything the vet should know…" />
             </div>
@@ -2058,7 +2091,7 @@ const handleRegisterPet = async (e) => {
           <Modal.Footer className="pm-foot">
             <span className="pm-foot-note">{!hasEditChanges && !updateLoading ? 'No changes yet' : ''}</span>
             <div className="pm-foot-btns">
-              <button type="button" className="pt-btn ghost lg" onClick={() => setShowEditModal(false)} disabled={updateLoading}>Cancel</button>
+              <button type="button" className="pt-btn ghost lg" onClick={() => { if (hasEditChanges) { setShowEditExitConfirm(true); } else { setShowEditModal(false); } }} disabled={updateLoading}>Cancel</button>
               <button type="submit" className="pt-btn primary lg" disabled={updateLoading || !hasEditChanges}>
                 {updateLoading ? <WaveDots /> : <><i className="fas fa-save" />Save changes</>}
               </button>
@@ -2066,6 +2099,63 @@ const handleRegisterPet = async (e) => {
           </Modal.Footer>
         </Form>
       </Modal>
+
+      {/* Edit Exit Confirmation Modal */}
+      {showEditExitConfirm && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100000,
+          background: 'rgba(0,0,0,0.45)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+        }}>
+          <div style={{
+            background: '#fff', borderRadius: '20px', padding: '2rem',
+            maxWidth: '400px', width: 'calc(100% - 2rem)',
+            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
+            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
+          }}>
+            <div style={{
+              width: '60px', height: '60px', borderRadius: '16px',
+              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              fontSize: '1.5rem', color: '#ef4444',
+            }}>
+              <i className="fas fa-exclamation-triangle" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard changes?</h5>
+            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
+              You have unsaved changes. If you close now, your edits will be lost.
+            </p>
+            <div style={{ display: 'flex', gap: '0.65rem' }}>
+              <button
+                onClick={() => setShowEditExitConfirm(false)}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: '1.5px solid #e5e7eb', background: '#fff',
+                  color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Keep editing
+              </button>
+              <button
+                onClick={() => {
+                  setShowEditExitConfirm(false);
+                  setShowEditModal(false);
+                  setEditFormData({});
+                  setOriginalEditData({});
+                  setUpdateError('');
+                }}
+                style={{
+                  flex: 1, height: '44px', borderRadius: '12px',
+                  border: 'none', background: '#ef4444',
+                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
+                  cursor: 'pointer',
+                }}>
+                Discard changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal
