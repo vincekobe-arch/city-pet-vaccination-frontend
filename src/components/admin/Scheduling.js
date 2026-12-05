@@ -1197,7 +1197,7 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
         }
       }
 
-      handleCloseModal();
+      handleCloseModal(true);
       setSchedulePageCache({});
       loadData(true, true);
       setTimeout(() => setSuccess(''), 5000);
@@ -2187,14 +2187,20 @@ return (
                                                     {isBatchSelected && (
                                                       <div className="d-flex align-items-center gap-1">
                                                         <Form.Control
-                                                          type="number"
-                                                          min="1"
-                                                          max={availableQty}
-                                                          value={scheduleAllocations[batch.id] || ''}
-                                                          onChange={(e) => handleBatchAllocationChange(batch.id, e.target.value, type.id)}
-                                                          placeholder={`Max ${availableQty}`}
-                                                          style={{ width: '90px', padding: '0.25rem 0.4rem', fontSize: '0.82rem', borderRadius: '5px', border: '2px solid #0d6efd' }}
-                                                        />
+  type="number"
+  min="20"
+  max={availableQty}
+  value={scheduleAllocations[batch.id] || ''}
+  onChange={(e) => handleBatchAllocationChange(batch.id, e.target.value, type.id)}
+  onBlur={(e) => {
+    const val = parseInt(e.target.value);
+    if (!isNaN(val) && val > 0 && val < 20) {
+      handleBatchAllocationChange(batch.id, '20', type.id);
+    }
+  }}
+  placeholder={`Min 20, Max ${availableQty}`}
+  style={{ width: '110px', padding: '0.25rem 0.4rem', fontSize: '0.82rem', borderRadius: '5px', border: '2px solid #0d6efd' }}
+/>
                                                         <span style={{ fontSize: '0.72rem', color: '#aaa' }}>shots</span>
                                                       </div>
                                                     )}
@@ -2421,25 +2427,38 @@ return (
                                           {isBatchSelected && (
                                             <div className="d-flex align-items-center gap-1">
                                               <Form.Control
-                                                type="number"
-                                                min="1"
-                                                max={availableQty}
-                                                value={scheduleAllocations[batch.id] || ''}
-                                                onChange={(e) => {
-                                                  let val = e.target.value === '' ? 0 : Math.max(0, Math.min(parseInt(e.target.value) || 0, availableQty));
-                                                  setScheduleAllocations(prev => {
-                                                    const next = { ...prev, [batch.id]: val };
-                                                    // Auto-update max_capacity = sum of all microchip batch allocations
-                                                    const total = Object.entries(next)
-                                                      .filter(([bid]) => batches.find(b => b.id === parseInt(bid)))
-                                                      .reduce((sum, [, qty]) => sum + (qty || 0), 0);
-                                                    setFormData(f => ({ ...f, max_capacity: total > 0 ? String(total) : '' }));
-                                                    return next;
-                                                  });
-                                                }}
-                                                placeholder={`Max ${availableQty}`}
-                                                style={{ width: '90px', padding: '0.25rem 0.4rem', fontSize: '0.82rem', borderRadius: '5px', border: '2px solid #6c757d' }}
-                                              />
+  type="number"
+  min="20"
+  max={availableQty}
+  value={scheduleAllocations[batch.id] || ''}
+  onChange={(e) => {
+    let val = e.target.value === '' ? 0 : Math.max(0, Math.min(parseInt(e.target.value) || 0, availableQty));
+    setScheduleAllocations(prev => {
+      const next = { ...prev, [batch.id]: val };
+      const total = Object.entries(next)
+        .filter(([bid]) => batches.find(b => b.id === parseInt(bid)))
+        .reduce((sum, [, qty]) => sum + (qty || 0), 0);
+      setFormData(f => ({ ...f, max_capacity: total > 0 ? String(total) : '' }));
+      return next;
+    });
+  }}
+  onBlur={(e) => {
+    const val = parseInt(e.target.value);
+    if (!isNaN(val) && val > 0 && val < 20) {
+      let clamped = 20;
+      setScheduleAllocations(prev => {
+        const next = { ...prev, [batch.id]: clamped };
+        const total = Object.entries(next)
+          .filter(([bid]) => batches.find(b => b.id === parseInt(bid)))
+          .reduce((sum, [, qty]) => sum + (qty || 0), 0);
+        setFormData(f => ({ ...f, max_capacity: total > 0 ? String(total) : '' }));
+        return next;
+      });
+    }
+  }}
+  placeholder={`Min 20, Max ${availableQty}`}
+  style={{ width: '110px', padding: '0.25rem 0.4rem', fontSize: '0.82rem', borderRadius: '5px', border: '2px solid #6c757d' }}
+/>
                                               <span style={{ fontSize: '0.72rem', color: '#aaa' }}>pcs</span>
                                             </div>
                                           )}
