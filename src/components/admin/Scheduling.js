@@ -1018,13 +1018,13 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
         const startTotal = startH * 60 + startM;
         const endTotal = endH * 60 + endM;
 
-        if (startTotal < 8 * 60 || startTotal > 17 * 60) {
-          setError('Start time must be between 8:00 AM and 5:00 PM.');
+        if (startTotal < 7 * 60 || startTotal >= 15 * 60) {
+          setError('Start time must be between 7:00 AM and 3:00 PM.');
           setFormLoading(false);
           return;
         }
-        if (endTotal < 8 * 60 || endTotal > 17 * 60) {
-          setError('End time must be between 8:00 AM and 5:00 PM.');
+        if (endTotal <= 7 * 60 || endTotal > 16 * 60) {
+          setError('End time must be between 7:00 AM and 4:00 PM.');
           setFormLoading(false);
           return;
         }
@@ -1033,8 +1033,8 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
           setFormLoading(false);
           return;
         }
-        if (endTotal - startTotal < 30) {
-          setError('There must be at least a 30-minute gap between start and end time.');
+        if (endTotal - startTotal < 60) {
+          setError('There must be at least a 1-hour gap between start and end time.');
           setFormLoading(false);
           return;
         }
@@ -1921,17 +1921,17 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                       </Form.Label>
                       <Form.Select name="start_time" value={formData.start_time} onChange={handleChange} required style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }}>
                         <option value="">Select start time</option>
-                        {Array.from({ length: 18 }, (_, i) => {
-                          const totalMins = 8 * 60 + i * 30;
-                          if (totalMins >= 16 * 60) return null;
+                        {Array.from({ length: 19 }, (_, i) => {
+                          const totalMins = 7 * 60 + i * 30;
+                          if (totalMins >= 15 * 60) return null;
                           const h = Math.floor(totalMins / 60);
                           const m = totalMins % 60;
                           const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-                          const label = `${h > 12 ? h - 12 : h}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                          const label = `${h > 12 ? h - 12 : h === 12 ? 12 : h}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
                           return <option key={value} value={value}>{label}</option>;
                         })}
                       </Form.Select>
-                      <Form.Text className="text-muted">8:00 AM – 5:00 PM only</Form.Text>
+                      <Form.Text className="text-muted">7:00 AM – 3:00 PM only</Form.Text>
                     </Form.Group>
                   </Col>
                   <Col md={4}>
@@ -1942,19 +1942,19 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                       <Form.Select name="end_time" value={formData.end_time} onChange={handleChange} required style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6' }}>
                         <option value="">Select end time</option>
                         {Array.from({ length: 19 }, (_, i) => {
-                          const totalMins = 8 * 60 + (i + 1) * 30;
-                          if (totalMins > 17 * 60) return null;
+                          const totalMins = 7 * 60 + (i + 1) * 30;
+                          if (totalMins > 16 * 60) return null;
                           const h = Math.floor(totalMins / 60);
                           const m = totalMins % 60;
                           const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-                          const label = `${h > 12 ? h - 12 : h}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+                          const label = `${h > 12 ? h - 12 : h === 12 ? 12 : h}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
                           const [startH, startM] = (formData.start_time || '00:00').split(':').map(Number);
                           const startTotal = startH * 60 + startM;
-                          if (totalMins <= startTotal + 30) return null;
+                          if (totalMins <= startTotal + 60) return null;
                           return <option key={value} value={value}>{label}</option>;
                         }).filter(Boolean)}
                       </Form.Select>
-                      <Form.Text className="text-muted">Min. 30 mins after start</Form.Text>
+                      <Form.Text className="text-muted">Min. 1 hour after start, up to 4:00 PM</Form.Text>
                     </Form.Group>
                   </Col>
                 </Row>
