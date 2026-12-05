@@ -85,8 +85,8 @@ const [microchipSchedules, setMicrochipSchedules] = useState([]);
   const [showConfirmRegistrationModal, setShowConfirmRegistrationModal] = useState(false);
   const [lastRegistrationData, setLastRegistrationData] = useState(null);
 const [showDropdown, setShowDropdown] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 8;
+    const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
   const [calMonth, setCalMonth] = useState(() => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), 1); });
   const [selectedDate, setSelectedDate] = useState(null);
   const [vaccineRegistrationCounts, setVaccineRegistrationCounts] = useState({});
@@ -1568,6 +1568,71 @@ const getVaccineDetails = (schedule) => {
     }
     return { label: 'Register', icon: 'fa-plus', tone: 'primary', onClick: () => handleRegisterClick(schedule) };
   };
+
+  // Finds the full schedule record (with date/time) for a registration row
+  const findScheduleByIdType = (id, type) => {
+    const map = {
+      vaccination: vaccinationSchedules,
+      deworming: dewormingSchedules,
+      seminar: seminarSchedules,
+      sterilization: sterilizationSchedules,
+      other: otherSchedules,
+      microchip: microchipSchedules,
+    };
+    const arr = map[type] || [];
+    return arr.find(sch => sch.id === id);
+  };
+
+  const getScheduleTimes = (schedule) => {
+    const day = keyToDate(dateKey(schedule));
+    const [sh, sm] = (schedule.start_time || '0:0').split(':');
+    const [eh, em] = (schedule.end_time || '23:59').split(':');
+    const start = new Date(day); start.setHours(+sh, +sm, 0, 0);
+    const end = new Date(day); end.setHours(+eh, +em, 0, 0);
+    return { start, end };
+  };
+
+  const timesOverlap = (schedA, schedB) => {
+    const a = getScheduleTimes(schedA);
+    const b = getScheduleTimes(schedB);
+    return a.start < b.end && b.start < a.end;
+  };
+
+  // Is this pet already registered to a DIFFERENT event on the same date that overlaps in time?
+  const getPetTimeConflict = (pet, currentSchedule) => {
+    if (!currentSchedule) return null;
+    const regsForPet = currentRegistrations.filter(r =>
+      r.pet_id === pet.id &&
+      r.status !== 'cancelled' &&
+      !(r.schedule_id === currentSchedule.id && r.schedule_type === currentSchedule.type)
+    );
+    for (const r of regsForPet) {
+      const otherSchedule = findScheduleByIdType(r.schedule_id, r.schedule_type);
+      if (!otherSchedule) continue;
+      if (dateKey(otherSchedule) === dateKey(currentSchedule) && timesOverlap(otherSchedule, currentSchedule)) {
+        return otherSchedule;
+      }
+    }
+    return null;
+  };
+
+  // Is the owner already registered (any event, no pet needed) to a DIFFERENT event that overlaps in time?
+  const getOwnerTimeConflict = (currentSchedule) => {
+    if (!currentSchedule) return null;
+    const regs = currentRegistrations.filter(r =>
+      r.status !== 'cancelled' &&
+      !(r.schedule_id === currentSchedule.id && r.schedule_type === currentSchedule.type)
+    );
+    for (const r of regs) {
+      const otherSchedule = findScheduleByIdType(r.schedule_id, r.schedule_type);
+      if (!otherSchedule) continue;
+      if (dateKey(otherSchedule) === dateKey(currentSchedule) && timesOverlap(otherSchedule, currentSchedule)) {
+        return otherSchedule;
+      }
+    }
+    return null;
+  };
+
   const typeFiltered = [...getFilteredSchedules()].sort((a, b) =>
     dateKey(a).localeCompare(dateKey(b)) || String(a.start_time).localeCompare(String(b.start_time)));
   const filteredSchedules = selectedDate ? typeFiltered.filter(s => dateKey(s) === selectedDate) : typeFiltered;
@@ -2306,6 +2371,8 @@ const getVaccineDetails = (schedule) => {
           const otherNeedsPets = scheduleType === 'other' && parseList(s?.pet_types_allowed).length > 0;
           const usesPetPicker = ['vaccination', 'deworming', 'sterilization', 'microchip'].includes(scheduleType) || otherNeedsPets;
           const ageRule = ['deworming', 'sterilization'].includes(scheduleType);
+          // Events with no pet picker (seminar, "other" with no pet types) check conflicts at the owner level
+          const ownerConflict = !usesPetPicker ? getOwnerTimeConflict(s) : null;
 
           const petIcon = (species) => {
             const sp = String(species || '').toLowerCase();
@@ -2325,7 +2392,7 @@ const getVaccineDetails = (schedule) => {
             ? compatiblePets.filter(p => p.selectedVaccines && p.selectedVaccines.length > 0).length
             : registrationData.pets_registered.length;
 
-          const submitDisabled = registerLoading || (
+          const submitDisabled = registerLoading || !!ownerConflict || (
             scheduleType === 'vaccination'
               ? compatiblePets.filter(p => p.selectedVaccines && p.selectedVaccines.length > 0).length === 0
               : (scheduleType === 'deworming' || scheduleType === 'sterilization' || scheduleType === 'microchip')
@@ -2353,6 +2420,7 @@ const getVaccineDetails = (schedule) => {
           // One pet row for deworming / sterilization / microchip / other
           const renderSimplePet = (pet) => {
             const age = ageRule ? meetsAgeRequirement(pet, scheduleType) : { meets: true };
+            const conflict = getPetTimeConflict(pet, s);
             if (pet.isRegistered) {
               return (
                 <div key={pet.id} className="rg-pet registered">
@@ -2367,18 +2435,22 @@ const getVaccineDetails = (schedule) => {
               );
             }
             const checked = registrationData.pets_registered.includes(pet.id);
+            const blocked = !age.meets || !!conflict;
             return (
-              <label key={pet.id} className={`rg-pet selectable${checked ? ' selected' : ''}${age.meets ? '' : ' disabled'}`}>
+              <label key={pet.id} className={`rg-pet selectable${checked ? ' selected' : ''}${blocked ? ' disabled' : ''}`}>
                 <div className="rg-row">
-                  {petHead(pet, !age.meets && <span className="rg-badge warn">Age restriction</span>)}
+                  {petHead(pet, (!age.meets && <span className="rg-badge warn">Age restriction</span>) || (conflict && <span className="rg-badge warn">Time conflict</span>))}
                   <input type="checkbox" className="form-check-input rg-check" checked={checked}
-                    disabled={registerLoading || !age.meets}
+                    disabled={registerLoading || blocked}
                     onChange={(e) => handlePetSelection(pet.id, e.target.checked)} />
                 </div>
                 {!age.meets && (
                 <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />{age.reason}</div>
               )}
-              {age.meets && !pet.birth_date && ['sterilization', 'deworming', 'microchip'].includes(scheduleType) && (
+              {age.meets && conflict && (
+                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />Already registered to <strong>{conflict.title}</strong> at this same date and time.</div>
+              )}
+              {age.meets && !conflict && !pet.birth_date && ['sterilization', 'deworming', 'microchip'].includes(scheduleType) && (
                 <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />No birth date recorded. Please ensure your pet meets the minimum age: {scheduleType === 'sterilization' ? '6 months' : scheduleType === 'microchip' ? '3 months' : '2 weeks'} old.</div>
               )}
               </label>
@@ -2428,18 +2500,22 @@ const getVaccineDetails = (schedule) => {
               );
             }
 
+            const conflict = getPetTimeConflict(pet, s);
             const picked = pet.selectedVaccines !== undefined;
             const available = getAvailableVaccinesForPet(pet.species, s?.vaccine_shot_limits);
             return (
-              <div key={pet.id} className={`rg-pet selectable${picked ? ' selected' : ''}`}>
-                <label className="rg-row" style={{ cursor: 'pointer', margin: 0 }}>
-                  {petHead(pet, picked && pet.selectedVaccines.length > 0 && (
+              <div key={pet.id} className={`rg-pet selectable${picked ? ' selected' : ''}${conflict ? ' disabled' : ''}`}>
+                <label className="rg-row" style={{ cursor: conflict ? 'not-allowed' : 'pointer', margin: 0 }}>
+                  {petHead(pet, (picked && pet.selectedVaccines.length > 0 && (
                     <span className="rg-badge sel">{pet.selectedVaccines.length} vaccine{pet.selectedVaccines.length > 1 ? 's' : ''}</span>
-                  ))}
-                  <input type="checkbox" className="form-check-input rg-check" checked={picked} disabled={registerLoading}
+                  )) || (conflict && <span className="rg-badge warn">Time conflict</span>))}
+                  <input type="checkbox" className="form-check-input rg-check" checked={picked} disabled={registerLoading || !!conflict}
                     onChange={() => handlePetSelectionToggle(pet.id)} />
                 </label>
-                {picked && (
+                {conflict && (
+                  <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />Already registered to <strong>{conflict.title}</strong> at this same date and time.</div>
+                )}
+                {picked && !conflict && (
                   <div className="rg-sub">
                     <div className="rg-sub-title">Choose vaccines for {pet.name}</div>
                     {available.length === 0 ? (
@@ -2507,6 +2583,12 @@ const getVaccineDetails = (schedule) => {
                         <i className="fas fa-info-circle me-2" />
                         <strong>Note:</strong> No pet is needed. You will be registered as an attendee.
                       </Alert>
+                      {ownerConflict && (
+                        <Alert variant="danger" className="mt-3 mb-0">
+                          <i className="fas fa-exclamation-triangle me-2" />
+                          You already have <strong>{ownerConflict.title}</strong> scheduled at this same date and time. You can't register for overlapping events.
+                        </Alert>
+                      )}
                     </>
                   )}
                 </Modal.Body>
@@ -2584,23 +2666,34 @@ const getVaccineDetails = (schedule) => {
                   (() => {
                     const reg = currentRegistrations.find(r =>
                       r.schedule_id === s?.id && r.schedule_type === 'other' && r.status !== 'cancelled');
-                    return reg ? (
-                      <div className="rg-pet registered">
-                        <div className="rg-row">
-                          <div className="rg-pet-head">
-                            <div className="rg-avatar" style={{ color: '#198754' }}><i className="fas fa-check" /></div>
-                            <div className="rg-pet-info">
-                              <div className="rg-pet-name">You are registered</div>
-                              <div className="rg-pet-meta">You are on the attendee list for this event.</div>
+                    if (reg) {
+                      return (
+                        <div className="rg-pet registered">
+                          <div className="rg-row">
+                            <div className="rg-pet-head">
+                              <div className="rg-avatar" style={{ color: '#198754' }}><i className="fas fa-check" /></div>
+                              <div className="rg-pet-info">
+                                <div className="rg-pet-name">You are registered</div>
+                                <div className="rg-pet-meta">You are on the attendee list for this event.</div>
+                              </div>
                             </div>
+                            <button type="button" className="ev-btn danger rg-cancel" disabled={registerLoading}
+                              onClick={() => { setPetToCancel({ petId: null, registrationId: reg.id }); setShowCancelConfirm(true); }}>
+                              <i className="fas fa-times" /> Cancel
+                            </button>
                           </div>
-                          <button type="button" className="ev-btn danger rg-cancel" disabled={registerLoading}
-                            onClick={() => { setPetToCancel({ petId: null, registrationId: reg.id }); setShowCancelConfirm(true); }}>
-                            <i className="fas fa-times" /> Cancel
-                          </button>
                         </div>
-                      </div>
-                    ) : (
+                      );
+                    }
+                    if (ownerConflict) {
+                      return (
+                        <div className="rg-alert danger">
+                          <i className="fas fa-exclamation-triangle" />
+                          You already have <strong>{ownerConflict.title}</strong> scheduled at this same date and time. You can't register for overlapping events.
+                        </div>
+                      );
+                    }
+                    return (
                       <div className="rg-alert info">
                         <i className="fas fa-info-circle" />
                         No pet is needed for this event. Click <strong>&nbsp;Confirm registration&nbsp;</strong> to join as an attendee.
