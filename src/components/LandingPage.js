@@ -486,7 +486,7 @@ const LandingPage = () => {
         /* CTA */
         .lp-cta { padding:5rem 0; background:#1a1a1a; position:relative; overflow:hidden; }
         .lp-cta h2 { font-size:2.6rem; font-weight:800; color:#fff; margin-bottom:1rem; }
-        .lp-cta p { font-size:1.15rem; color:#ffffff; max-width:540px; margin:0 auto 2.25rem; line-height:1.65; }
+        .lp-cta p { font-size:1.15rem; color:rgba(255,255,255,0.6); max-width:540px; margin:0 auto 2.25rem; line-height:1.65; }
         .lp-cta-btns { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; }
 
         .lp-glow { position:fixed; width:320px; height:320px; border-radius:50%; pointer-events:none; z-index:9999; background:radial-gradient(circle, rgba(255,193,7,0.10) 0%, transparent 70%); transition:transform 0.4s ease; left:0; top:0; }
