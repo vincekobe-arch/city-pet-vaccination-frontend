@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Card, Modal, Form } from 'react-bootstrap';
-import { inventoryAPI, handleAPIError } from '../../services/api';
+import { inventoryAPI, scheduleAPI, handleAPIError } from '../../services/api';
 
 const TYPE_CONFIG = {
   vaccination: { label: 'Vaccination', color: '#ffc107', bg: 'rgba(255,193,7,0.1)',   icon: 'fa-syringe',   unit: 'doses' },
