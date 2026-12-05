@@ -14,49 +14,97 @@ const Footer = () => {
   }
 
   return (
-    <footer 
-      id="contact" 
-      className="bg-dark text-light py-4 mt-auto"
-      style={{ scrollMarginTop: '70px', zoom: '0.75', marginTop: 'auto' }}
+    <footer
+      id="contact"
+      className="text-light py-5 mt-auto"
+      style={{
+        scrollMarginTop: '70px',
+        zoom: '0.75',
+        marginTop: 'auto',
+        background: 'linear-gradient(180deg, #1f2328 0%, #16181b 100%)',
+      }}
     >
       <Container>
-        <Row>
-          <Col md={6}>
-            <h5>PetUnity</h5>
-            <p className="text-muted">
-              Managing pet health and vaccination records in Muntinlupa City.
+        <Row className="gy-4">
+          <Col md={5}>
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <div
+                style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  background: 'rgba(255,193,7,0.14)', color: '#ffc107',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: '1rem', flexShrink: 0,
+                }}
+              >
+                <i className="fas fa-paw" />
+              </div>
+              <h5 className="mb-0" style={{ fontWeight: 700 }}>PetUnity</h5>
+            </div>
+            <p className="text-light opacity-75 mb-0" style={{ fontSize: '0.92rem', lineHeight: 1.6, maxWidth: '360px' }}>
+              An online platform for pet vaccination, deworming, sterilization and microchip records,
+              built to support the Office of the City Veterinarian in serving pet owners across Muntinlupa City.
             </p>
           </Col>
+
           <Col md={3}>
-            <h6>Quick Links</h6>
-            <ul className="list-unstyled">
-              <li><a href="#" className="text-light text-decoration-none">About Us</a></li>
-              <li><a href="#" className="text-light text-decoration-none">Contact</a></li>
-              <li><a href="#" className="text-light text-decoration-none">Help</a></li>
+            <h6 className="mb-3" style={{ fontWeight: 700, color: '#ffc107', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Quick Links
+            </h6>
+            <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
+              <li><a href="#" className="text-light text-decoration-none opacity-75" style={{ fontSize: '0.9rem' }}>About Us</a></li>
+              <li><a href="#contact" className="text-light text-decoration-none opacity-75" style={{ fontSize: '0.9rem' }}>Contact</a></li>
+              <li><a href="#" className="text-light text-decoration-none opacity-75" style={{ fontSize: '0.9rem' }}>Help</a></li>
             </ul>
           </Col>
-          <Col md={3}>
-            <h6>Contact Info</h6>
-            <p className="text-muted mb-1">
-              <i className="fas fa-phone me-2"></i>
-              (123) 456-7890
-            </p>
-            <p className="text-muted mb-1">
-              <i className="fas fa-envelope me-2"></i>
-              munti@cityvet.gov.ph
-            </p>
-            <p className="text-muted">
-              <i className="fas fa-map-marker-alt me-2"></i>
-              Muntinlupa City Hall, Philippines
-            </p>
+
+          <Col md={4}>
+            <h6 className="mb-3" style={{ fontWeight: 700, color: '#ffc107', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Office of the City Veterinarian
+            </h6>
+            <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
+              <li className="d-flex gap-2">
+                <i className="fas fa-phone-alt mt-1" style={{ color: '#ffc107', fontSize: '0.78rem' }} />
+                <a href="tel:+6328862-3866" className="text-light text-decoration-none opacity-75" style={{ fontSize: '0.88rem' }}>
+                  (02) 8862-3866 loc. 230
+                </a>
+              </li>
+              <li className="d-flex gap-2">
+                <i className="fab fa-facebook mt-1" style={{ color: '#ffc107', fontSize: '0.78rem' }} />
+                <a
+                  href="https://www.facebook.com/OCVMuntinlupa"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-light text-decoration-none opacity-75"
+                  style={{ fontSize: '0.88rem' }}
+                >
+                  Office of the City Veterinarian Muntinlupa City
+                </a>
+              </li>
+              <li className="d-flex gap-2">
+                <i className="fas fa-map-marker-alt mt-1" style={{ color: '#ffc107', fontSize: '0.78rem' }} />
+                <span className="opacity-75" style={{ fontSize: '0.88rem' }}>
+                  4th Floor, Annex Bldg., Muntinlupa City Hall,<br />National Road, Putatan, Muntinlupa City
+                </span>
+              </li>
+              <li className="d-flex gap-2">
+                <i className="fas fa-clock mt-1" style={{ color: '#ffc107', fontSize: '0.78rem' }} />
+                <span className="opacity-75" style={{ fontSize: '0.88rem' }}>
+                  Mon–Fri, 7:00 AM–4:00 PM
+                </span>
+              </li>
+            </ul>
           </Col>
         </Row>
-        <hr className="my-4" />
+
+        <hr className="my-4" style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+
         <Row>
-          <Col className="text-center">
-            <p className="text-muted mb-0">
-              © {new Date().getFullYear()} PetUnity. 
-              All rights reserved.
+          <Col className="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2 text-center text-sm-start">
+            <p className="mb-0 opacity-50" style={{ fontSize: '0.82rem' }}>
+              © {new Date().getFullYear()} PetUnity · Built for Muntinlupa City pet owners
+            </p>
+            <p className="mb-0 opacity-50" style={{ fontSize: '0.82rem' }}>
+              Not an official city government website
             </p>
           </Col>
         </Row>

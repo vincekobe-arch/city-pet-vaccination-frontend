@@ -1,4 +1,4 @@
-import ReactDOM from 'react-dom';
+
 import React, { useState, useEffect, useRef } from 'react';
   import { Container, Row, Col, Card, Button, Modal, Form, InputGroup } from 'react-bootstrap';
   import { vaccinationAPI, dewormingAPI, sterilizationAPI, microchipAPI, petAPI, handleAPIError } from '../../services/api';
@@ -39,7 +39,7 @@ const ownerMarkedSterilized = (pet) =>
 const [petSearchTerm, setPetSearchTerm] = useState('');
 
 const [showConfirmRecordModal, setShowConfirmRecordModal] = useState(false);
-const [showAddRecordDiscardConfirm, setShowAddRecordDiscardConfirm] = useState(false);const [pendingSubmitEvent, setPendingSubmitEvent] = useState(null);
+const [pendingSubmitEvent, setPendingSubmitEvent] = useState(null);
 const [showAgeConfirmModal, setShowAgeConfirmModal] = useState(false);
     
     const [showModal, setShowModal] = useState(false);
@@ -656,17 +656,7 @@ const loadInventoryVaccines = async () => {
       });
     };
 
-    const hasAddRecordFormData = () => {
-  if (modalMode === 'edit') return false;
-  if (formData.record_type) return true;
-  if (formData.pet_registration_input) return true;
-  if (formData.veterinarian_name) return true;
-  if (formData.notes) return true;
-  if (formData.vaccination_type_id || formData.deworming_type_id) return true;
-  if (formData.microchip_number) return true;
-  if (selectedVaccineBatch || selectedMicrochipBatch) return true;
-  return false;
-};
+    
 
 const handleOpenModal = () => {
       refreshFormDates();
@@ -788,11 +778,7 @@ const handleOpenModal = () => {
       setError('');
     };
 
-   const handleCloseModal = (force = false) => {
-      if (!force && modalMode === 'create' && hasAddRecordFormData()) {
-        setShowAddRecordDiscardConfirm(true);
-        return;
-      }
+   const handleCloseModal = () => {
       setShowModal(false);
       setError('');
       setEditingRecord(null);
@@ -3163,60 +3149,7 @@ const getSelectedPet = () => {
         })()}
       </Modal>
       
-     {showAddRecordDiscardConfirm && ReactDOM.createPortal(
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 100000,
-          background: 'rgba(0,0,0,0.45)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zoom: 1,
-        }}>
-          <div style={{
-            background: '#fff', borderRadius: '20px', padding: '2rem',
-            maxWidth: '400px', width: 'calc(100% - 2rem)',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
-            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
-            zoom: 1,
-          }}>
-            <div style={{
-              width: '60px', height: '60px', borderRadius: '16px',
-              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.5rem', color: '#ef4444',
-            }}>
-              <i className="fas fa-exclamation-triangle" />
-            </div>
-            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this record?</h5>
-            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-              You have unsaved selections. If you close now, everything you entered will be lost.
-            </p>
-            <div style={{ display: 'flex', gap: '0.65rem' }}>
-              <button
-                onClick={() => setShowAddRecordDiscardConfirm(false)}
-                style={{
-                  flex: 1, height: '44px', borderRadius: '12px',
-                  border: '1.5px solid #e5e7eb', background: '#fff',
-                  color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
-                  cursor: 'pointer',
-                }}>
-                Keep editing
-              </button>
-              <button
-                onClick={() => {
-                  setShowAddRecordDiscardConfirm(false);
-                  handleCloseModal(true);
-                }}
-                style={{
-                  flex: 1, height: '44px', borderRadius: '12px',
-                  border: 'none', background: '#ef4444',
-                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
-                  cursor: 'pointer',
-                }}>
-                Discard
-              </button>
-            </div>
-          </div>
-        </div>
-      , document.body)}
+
 
       </>
     );

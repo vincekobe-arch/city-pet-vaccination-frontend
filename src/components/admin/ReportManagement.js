@@ -780,8 +780,7 @@ const [lostMenu, setLostMenu]               = useState(null);
   const [lostActionLoading, setLostActionLoading] = useState(false);
   const [lostPhotoOpen, setLostPhotoOpen]     = useState(null);
   const [showLostForm, setShowLostForm] = useState(false);
-  const [showGenerateDiscardConfirm, setShowGenerateDiscardConfirm] = useState(false);
-  const [showLostFormDiscardConfirm, setShowLostFormDiscardConfirm] = useState(false);
+
   const [lostForm, setLostForm]               = useState(EMPTY_LOST_FORM);
   const [lostLat, setLostLat]                 = useState(null);
   const [lostLng, setLostLng]                 = useState(null);
@@ -2355,10 +2354,7 @@ const matchArchive = true;
       })()}
 
       {/* ══════════ GENERATE REPORT MODAL ══════════ */}
-      <Modal show={showGenerateModal} onHide={() => {
-        if (generateLoading) return;
-        if (hasGenerateFormData()) { setShowGenerateDiscardConfirm(true); } else { setShowGenerateModal(false); }
-      }} backdrop="static" dialogClassName="mm-modal" className="mm-zoom-modal" scrollable>
+      <Modal show={showGenerateModal} onHide={() => { if (!generateLoading) setShowGenerateModal(false); }} backdrop="static" dialogClassName="mm-modal" className="mm-zoom-modal" scrollable>
         <Modal.Header closeButton={!generateLoading} className="mm-head" style={{ '--c': '#dc3545' }}>
           <div className="mm-head-main">
             <div className="mm-head-ic" style={{ background: 'rgba(220,53,69,0.1)', color: '#dc3545' }}><i className="fas fa-biohazard" /></div>
@@ -2470,9 +2466,7 @@ const matchArchive = true;
           </div>
         </Modal.Body>
         <Modal.Footer className="mm-foot">
-          <button type="button" className="mm-btn ghost" onClick={() => {
-            if (hasGenerateFormData()) { setShowGenerateDiscardConfirm(true); } else { setShowGenerateModal(false); }
-          }} disabled={generateLoading}>Cancel</button>
+          <button type="button" className="mm-btn ghost" onClick={() => setShowGenerateModal(false)} disabled={generateLoading}>Cancel</button>
           <button type="button" className="mm-btn solid" style={{ '--c': '#dc3545' }} onClick={() => { if (!generateLoading) handleGenerateSubmit(); }} disabled={generateLoading}>
             {generateLoading ? <><i className="fas fa-circle-notch fa-spin" />Generating…</> : <><i className="fas fa-biohazard" />Generate report</>}
           </button>
@@ -2488,10 +2482,8 @@ const matchArchive = true;
       )}
 
       {/* ══════════ ADD MISSING PET MODAL ══════════ */}
-<Modal show={showLostForm} onHide={() => {
-        if (lostSaving) return;
-        if (hasLostFormData()) { setShowLostFormDiscardConfirm(true); } else { setShowLostForm(false); }
-      }} backdrop="static" dialogClassName="mm-modal" className="mm-zoom-modal" scrollable>        <Modal.Header closeButton={!lostSaving} className="mm-head" style={{ '--c': LOST_COLOR }}>
+<Modal show={showLostForm} onHide={() => { if (!lostSaving) setShowLostForm(false); }} backdrop="static" dialogClassName="mm-modal" className="mm-zoom-modal" scrollable>
+        <Modal.Header closeButton={!lostSaving} className="mm-head" style={{ '--c': LOST_COLOR }}>
           <div className="mm-head-main">
             <div className="mm-head-ic"><i className="fas fa-paw" /></div>
             <div style={{ minWidth: 0 }}>
@@ -2655,101 +2647,13 @@ const matchArchive = true;
           </label>
         </Modal.Body>
         <Modal.Footer className="mm-foot">
-<button type="button" className="mm-btn ghost" onClick={() => {
-            if (hasLostFormData()) { setShowLostFormDiscardConfirm(true); } else { setShowLostForm(false); }
-          }} disabled={lostSaving}>Cancel</button>          <button type="button" className="mm-btn solid" style={{ '--c': LOST_COLOR }} onClick={submitLostForm} disabled={lostSaving || !lostAgreed}>
+<button type="button" className="mm-btn ghost" onClick={() => setShowLostForm(false)} disabled={lostSaving}>Cancel</button>
+          <button type="button" className="mm-btn solid" style={{ '--c': LOST_COLOR }} onClick={submitLostForm} disabled={lostSaving || !lostAgreed}>
             {lostSaving ? <><i className="fas fa-circle-notch fa-spin" />Saving…</> : <><i className="fas fa-bullhorn" />Post missing pet</>}
           </button>
         </Modal.Footer>
       </Modal>
-    {showGenerateDiscardConfirm && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 100000,
-          background: 'rgba(0,0,0,0.45)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            background: '#fff', borderRadius: '20px', padding: '2rem',
-            maxWidth: '400px', width: 'calc(100% - 2rem)',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
-            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
-          }}>
-            <div style={{
-              width: '60px', height: '60px', borderRadius: '16px',
-              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.5rem', color: '#ef4444',
-            }}>
-              <i className="fas fa-exclamation-triangle" />
-            </div>
-            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this report?</h5>
-            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-              You have unsaved information. If you close now, everything you entered will be lost.
-            </p>
-            <div style={{ display: 'flex', gap: '0.65rem' }}>
-              <button onClick={() => setShowGenerateDiscardConfirm(false)}
-                style={{ flex: 1, height: '44px', borderRadius: '12px', border: '1.5px solid #e5e7eb', background: '#fff', color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem', cursor: 'pointer' }}>
-                Keep editing
-              </button>
-              <button onClick={() => {
-                setShowGenerateDiscardConfirm(false);
-                setShowGenerateModal(false);
-                setGenerateForm({ report_type: 'rabies_case', barangay_id: '', address: '', phone_number: '', reporter_name: '', description: '', auto_status: 'suspected_rabies' });
-                setGenerateLat(null); setGenerateLng(null);
-                setGenerateError(''); setGeneratePhoneError('');
-              }}
-                style={{ flex: 1, height: '44px', borderRadius: '12px', border: 'none', background: '#ef4444', color: '#fff', fontWeight: '700', fontSize: '0.9rem', cursor: 'pointer' }}>
-                Discard
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {showLostFormDiscardConfirm && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 100000,
-          background: 'rgba(0,0,0,0.45)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <div style={{
-            background: '#fff', borderRadius: '20px', padding: '2rem',
-            maxWidth: '400px', width: 'calc(100% - 2rem)',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
-            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
-          }}>
-            <div style={{
-              width: '60px', height: '60px', borderRadius: '16px',
-              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.5rem', color: '#ef4444',
-            }}>
-              <i className="fas fa-exclamation-triangle" />
-            </div>
-            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this missing pet post?</h5>
-            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-              You have unsaved information. If you close now, everything you entered will be lost.
-            </p>
-            <div style={{ display: 'flex', gap: '0.65rem' }}>
-              <button onClick={() => setShowLostFormDiscardConfirm(false)}
-                style={{ flex: 1, height: '44px', borderRadius: '12px', border: '1.5px solid #e5e7eb', background: '#fff', color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem', cursor: 'pointer' }}>
-                Keep editing
-              </button>
-              <button onClick={() => {
-                setShowLostFormDiscardConfirm(false);
-                setShowLostForm(false);
-                setLostForm({ ...EMPTY_LOST_FORM });
-                setLostLat(null); setLostLng(null);
-                setLostPhoto(null); setLostPhotoPreview('');
-                setLostAgreed(false); setLostFormError('');
-              }}
-                style={{ flex: 1, height: '44px', borderRadius: '12px', border: 'none', background: '#ef4444', color: '#fff', fontWeight: '700', fontSize: '0.9rem', cursor: 'pointer' }}>
-                Discard
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
     </>
   );

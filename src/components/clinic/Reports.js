@@ -649,8 +649,6 @@ const ClinicReports = () => {
   const [formLat, setFormLat] = useState(null);
   const [formLng, setFormLng] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
-  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
-  const [showEditDiscardConfirm, setShowEditDiscardConfirm] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 6;
   const [statusFilter, setStatusFilter] = useState('all');
@@ -1087,7 +1085,6 @@ const ClinicReports = () => {
     return false;
   };
   const requestCloseSubmitModal = () => {
-    if (!submitLoading && hasSubmitFormData()) { setShowDiscardConfirm(true); return; }
     if (!submitLoading) setShowModal(false);
   };
 
@@ -1098,7 +1095,6 @@ const ClinicReports = () => {
       || editData.description !== (reportToEdit.description || '');
   };
   const requestCloseEditModal = () => {
-    if (!editLoading && hasEditFormData()) { setShowEditDiscardConfirm(true); return; }
     if (!editLoading) setShowEditModal(false);
   };
 
@@ -1858,109 +1854,6 @@ if (!/^09\d{9}$/.test(formData.phone_number)) { setSubmitError('Contact number m
           })()}
         </Modal>
 
-        {showDiscardConfirm && ReactDOM.createPortal(
-          <div style={{
-            position: 'fixed', inset: 0, zIndex: 100000,
-            background: 'rgba(0,0,0,0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zoom: 1,
-          }}>
-            <div style={{
-              background: '#fff', borderRadius: '20px', padding: '2rem',
-              maxWidth: '400px', width: 'calc(100% - 2rem)',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
-              textAlign: 'center', animation: 'dropDown 0.3s ease-out',
-              zoom: 1,
-            }}>
-              <div style={{
-                width: '60px', height: '60px', borderRadius: '16px',
-                background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.5rem', color: '#ef4444',
-              }}>
-                <i className="fas fa-exclamation-triangle" />
-              </div>
-              <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this report?</h5>
-              <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-                You have unsaved selections. If you close now, everything you entered will be lost.
-              </p>
-              <div style={{ display: 'flex', gap: '0.65rem' }}>
-                <button
-                  onClick={() => setShowDiscardConfirm(false)}
-                  style={{
-                    flex: 1, height: '44px', borderRadius: '12px',
-                    border: '1.5px solid #e5e7eb', background: '#fff',
-                    color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
-                    cursor: 'pointer',
-                  }}>
-                  Keep editing
-                </button>
-                <button
-                  onClick={() => { setShowDiscardConfirm(false); setShowModal(false); }}
-                  style={{
-                    flex: 1, height: '44px', borderRadius: '12px',
-                    border: 'none', background: '#ef4444',
-                    color: '#fff', fontWeight: '700', fontSize: '0.9rem',
-                    cursor: 'pointer',
-                  }}>
-                  Discard
-                </button>
-              </div>
-            </div>
-          </div>
-        , document.body)}
-
-        {showEditDiscardConfirm && ReactDOM.createPortal(
-          <div style={{
-            position: 'fixed', inset: 0, zIndex: 100000,
-            background: 'rgba(0,0,0,0.45)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zoom: 1,
-          }}>
-            <div style={{
-              background: '#fff', borderRadius: '20px', padding: '2rem',
-              maxWidth: '400px', width: 'calc(100% - 2rem)',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
-              textAlign: 'center', animation: 'dropDown 0.3s ease-out',
-              zoom: 1,
-            }}>
-              <div style={{
-                width: '60px', height: '60px', borderRadius: '16px',
-                background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.5rem', color: '#ef4444',
-              }}>
-                <i className="fas fa-exclamation-triangle" />
-              </div>
-              <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard these changes?</h5>
-              <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-                You have unsaved changes. If you close now, everything you edited will be lost.
-              </p>
-              <div style={{ display: 'flex', gap: '0.65rem' }}>
-                <button
-                  onClick={() => setShowEditDiscardConfirm(false)}
-                  style={{
-                    flex: 1, height: '44px', borderRadius: '12px',
-                    border: '1.5px solid #e5e7eb', background: '#fff',
-                    color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
-                    cursor: 'pointer',
-                  }}>
-                  Keep editing
-                </button>
-                <button
-                  onClick={() => { setShowEditDiscardConfirm(false); setShowEditModal(false); }}
-                  style={{
-                    flex: 1, height: '44px', borderRadius: '12px',
-                    border: 'none', background: '#ef4444',
-                    color: '#fff', fontWeight: '700', fontSize: '0.9rem',
-                    cursor: 'pointer',
-                  }}>
-                  Discard
-                </button>
-              </div>
-            </div>
-          </div>
-        , document.body)}
       </Container>
     </>
   );
