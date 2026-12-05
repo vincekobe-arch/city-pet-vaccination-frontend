@@ -115,6 +115,8 @@ const LandingPage = () => {
   const [mapClinics, setMapClinics] = useState([]);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [mapFilter,    setMapFilter]    = useState('all');
+
 
   /* scroll (throttled with requestAnimationFrame) */
   useEffect(() => {
@@ -157,17 +159,21 @@ const LandingPage = () => {
     document.head.appendChild(script);
   }, []);
 
-  /* fetch real data */
+    /* fetch real data */
   useEffect(() => {
     const load = async () => {
       try {
-        const [rRes, cRes] = await Promise.all([reportsAPI.getMapReports(), clinicAPI.getAll()]);
-        const rabies = (rRes.data.reports || []).filter(r =>
-          r.status === 'positive_rabies' || r.status === 'suspected_rabies'
-        );
+        const [rRes, cRes, lRes] = await Promise.all([
+          reportsAPI.getMapReports(),
+          clinicAPI.getAll(),
+
+        ]);
+        const rabies  = (rRes.data.reports || []).filter(r => r.status === 'positive_rabies' || r.status === 'suspected_rabies');
         const clinics = (cRes.data.clinics || []).filter(c => c.is_active == 1 && c.latitude && c.longitude);
+
         setMapReports(rabies);
         setMapClinics(clinics);
+
       } catch (e) { /* silent — map still loads */ }
       finally { setDataLoaded(true); }
     };
@@ -255,7 +261,8 @@ const LandingPage = () => {
     markersRef.current = [];
     circlesRef.current = [];
 
-    const sorted = [...mapReports].sort((a,b) =>
+    const filtered = mapReports.filter(r => mapFilter === 'all' || r.status === mapFilter);
+    const sorted = [...filtered].sort((a,b) =>
       a.status==='positive_rabies' && b.status!=='positive_rabies' ? -1 :
       b.status==='positive_rabies' && a.status!=='positive_rabies' ?  1 : 0
     );
@@ -329,7 +336,7 @@ const LandingPage = () => {
       });
       markersRef.current.push(m);
     });
-  }, [mapReports, mapReady]);
+  }, [mapReports, mapReady, mapFilter]);
 
   /* clinic markers */
   useEffect(() => {
@@ -368,6 +375,8 @@ const LandingPage = () => {
     });
   }, [mapClinics, mapReady]);
 
+    
+
   const positiveCount  = mapReports.filter(r => r.status === 'positive_rabies').length;
   const suspectedCount = mapReports.filter(r => r.status === 'suspected_rabies').length;
   const goToSection = (id) => {
@@ -402,7 +411,7 @@ const LandingPage = () => {
         @keyframes lpFloatSlow { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
         @keyframes lpBounce    { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
         @keyframes lpDrop      { from{opacity:0;transform:translateY(-30px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes lpScan      { 0%{top:-2px} 100%{top:102%} }
+
         @keyframes lpPulse     { 0%{box-shadow:0 0 0 0 rgba(16,185,129,0.5)} 70%{box-shadow:0 0 0 6px rgba(16,185,129,0)} 100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} }
 
         .lp-reveal { opacity:0; transform:translateY(32px); transition:opacity 0.7s ease, transform 0.7s ease; }
@@ -474,17 +483,17 @@ const LandingPage = () => {
         .lp-map-item-ic { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
         .lp-map-item strong { display:block; font-size:1rem; color:#111827; margin-bottom:2px; }
         .lp-map-item span { font-size:0.9rem; color:#6b7280; line-height:1.55; }
-        .lp-map-card { background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px rgba(0,0,0,0.10), 0 4px 16px rgba(0,0,0,0.06); }
-        .lp-map-fullscreen { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; margin:0; z-index:100020; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
-        .lp-map-fullscreen .lp-map-foot { display:none !important; }
-        .lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
-        .lp-map-fullscreen .lp-map-el { height:100% !important; }
+        .lp-map-card { background:#0d1424; border-radius:14px; overflow:hidden; border:none; box-shadow:0 24px 64px rgba(0,0,0,0.18), 0 4px 16px rgba(0,0,0,0.10); display:flex; flex-direction:column; }
+        .lp-map-fullscreen { width:100% !important; height:100% !important; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
+.lp-map-fullscreen .lp-map-foot { display:none !important; }
+.lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
+.lp-map-fullscreen .lp-map-el { height:100% !important; }
         .lp-map-head { background:linear-gradient(135deg,#1a1a1a,#2d2d2d); padding:0.95rem 1.4rem; display:flex; align-items:center; gap:0.75rem; }
         .lp-map-head-title { display:flex; align-items:center; gap:0.6rem; color:#fff; font-weight:700; font-size:0.9rem; min-width:0; }
         .lp-map-head-title span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .lp-map-body { position:relative; overflow:hidden; background:#0d1424; }
         .lp-map-el { height:420px; width:100%; }
-        .lp-map-scan { position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,rgba(255,193,7,0.6),transparent); animation:lpScan 4s linear infinite; pointer-events:none; z-index:5; }
+
         .lp-map-btn-wrap { position:absolute; top:12px; right:12px; z-index:10; }
         .lp-map-btn { width:38px; height:38px; border:none; border-radius:10px; background:rgba(13,20,36,0.75); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; }
         .lp-map-btn:hover { background:rgba(13,20,36,0.95); }
@@ -711,82 +720,117 @@ const LandingPage = () => {
             <Col lg={7}>
               <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`}>
                 {(() => {
-                  const mapCard = (
-                <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`}>
-                  <div className="lp-map-head">
-                    <div className="lp-map-head-title">
-                      <i className="fas fa-map" style={{ color:'#ffc107' }} />
-                      <span>Rabies Activity Map — Muntinlupa City</span>
-                    </div>
-                  </div>
+  const mapCard = (
+    <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`}>
+      <div className="lp-map-head">
+        <div className="lp-map-head-title" style={{ flex: 1 }}>
+          <i className="fas fa-map" style={{ color:'#ffc107' }} />
+          <span>Rabies Activity Map — Muntinlupa City</span>
+        </div>
+        {/* filter chips */}
+        {mapReady && (
+          <div style={{ display:'flex', gap:'0.4rem', flexWrap:'wrap', marginLeft:'auto' }}>
+            {[
+              { v:'all',              label:'All',       color:'#ffffff' },
+              { v:'positive_rabies',  label:'Positive',  color:'#dc3545' },
+              { v:'suspected_rabies', label:'Suspected', color:'#e0a800' },
+            ].map(f => (
+              <button
+                key={f.v}
+                type="button"
+                onClick={() => setMapFilter(f.v)}
+                style={{
+                  border:'none', borderRadius:'8px', padding:'0.28rem 0.65rem',
+                  fontSize:'0.72rem', fontWeight:700, cursor:'pointer',
+                  display:'flex', alignItems:'center', gap:'0.35rem',
+                  background: mapFilter === f.v ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.07)',
+                  color: mapFilter === f.v ? '#fff' : '#9aa6c2',
+                  transition:'all 0.2s',
+                }}
+              >
+                {f.v !== 'all' && <span style={{ width:7, height:7, borderRadius:'50%', background:f.color, display:'inline-block' }} />}
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-                  <div className="lp-map-body">
-                    <div ref={mapElRef} className="lp-map-el" />
+      <div className="lp-map-body">
+        <div ref={mapElRef} className="lp-map-el" />
 
-                    {!mapReady && (
-                      <div className="lp-map-msg">
-                        {mapError ? (
-                          <><i className="fas fa-map-marked-alt" style={{ fontSize:'1.6rem' }} />The map could not be loaded. Please check your connection.</>
-                        ) : (
-                          <><div className="spinner-border spinner-border-sm" role="status" />Loading map…</>
-                        )}
-                      </div>
-                    )}
+        {!mapReady && (
+          <div className="lp-map-msg">
+            {mapError
+              ? <><i className="fas fa-map-marked-alt" style={{ fontSize:'1.6rem' }} />The map could not be loaded.</>
+              : <><div className="spinner-border spinner-border-sm" role="status" />Loading map…</>
+            }
+          </div>
+        )}
 
-                    {mapReady && <div className="lp-map-scan" />}
+        {/* zoom + fullscreen controls */}
+        {mapReady && (
+          <div style={{ position:'absolute', right:12, bottom:16, zIndex:10, display:'flex', flexDirection:'column', gap:'6px' }}>
+            <button type="button" className="lp-map-btn" onClick={toggleMapFullscreen}
+              title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+              aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}>
+              <i className={`fas ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
+            </button>
+            <div style={{ borderRadius:'10px', overflow:'hidden' }}>
+              <button type="button" className="lp-map-btn" onClick={() => { const m = mapInstanceRef.current; if(m) m.setZoom((m.getZoom()||13)+1); }} aria-label="Zoom in"><i className="fas fa-plus" /></button>
+              <div style={{ height:'1px', background:'rgba(255,255,255,0.15)' }} />
+              <button type="button" className="lp-map-btn" onClick={() => { const m = mapInstanceRef.current; if(m) m.setZoom((m.getZoom()||13)-1); }} aria-label="Zoom out"><i className="fas fa-minus" /></button>
+            </div>
+          </div>
+        )}
 
-                    {mapReady && (
-                      <div className="lp-map-btn-wrap">
-                        <button
-                          type="button"
-                          className="lp-map-btn"
-                          onClick={toggleMapFullscreen}
-                          title={isFullscreen ? 'Exit full screen' : 'Full screen'}
-                          aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-                        >
-                          <i className={`fas ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
-                        </button>
-                      </div>
-                    )}
+        <div className="lp-map-legend">
+          {[
+            { color:'#dc3545', label:'Positive Rabies' },
+            { color:'#e0a800', label:'Suspected Rabies' },
 
-                    <div className="lp-map-legend">
-                      {[
-                        { color:'#dc3545', label:'Positive Rabies' },
-                        { color:'#e0a800', label:'Suspected Rabies' },
-                        { color:'#ffc107', label:'City Vet' },
-                        { color:'#0d6efd', label:'Private Clinic' },
-                      ].map(l => (
-                        <div key={l.label}>
-                          <i className="sw" style={{ background:l.color }} />
-                          <span>{l.label}</span>
-                        </div>
-                      ))}
-                    </div>
+            { color:'#ffc107', label:'City Vet' },
+            { color:'#0d6efd', label:'Private Clinic' },
+          ].map(l => (
+            <div key={l.label}>
+              <i className="sw" style={{ background:l.color }} />
+              <span>{l.label}</span>
+            </div>
+          ))}
+        </div>
 
-                    {mapReady && dataLoaded && mapReports.length === 0 && (
-                      <div className="lp-map-note">
-                        <i className="fas fa-check-circle" style={{ color:'#10b981' }} />
-                        No active rabies cases reported
-                      </div>
-                    )}
-                  </div>
+        {mapReady && dataLoaded && mapReports.length === 0 && (
+          <div className="lp-map-note">
+            <i className="fas fa-check-circle" style={{ color:'#10b981' }} />
+            No active rabies cases reported
+          </div>
+        )}
+      </div>
 
-                  <div className="lp-map-foot">
-                    <div className="lp-map-stats">
-                      <span><span className="lp-live" />Live data</span>
-                      {dataLoaded && (
-                        <>
-                          <span style={{ color:'#dc3545' }}>{positiveCount} positive</span>
-                          <span style={{ color:'#b07d05' }}>{suspectedCount} suspected</span>
-                          <span style={{ color:'#0d6efd' }}>{mapClinics.length + 1} vet location{mapClinics.length + 1 !== 1 ? 's' : ''}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                  );
-                  return isFullscreen ? createPortal(mapCard, document.body) : mapCard;
-                })()}
+      <div className="lp-map-foot">
+        <div className="lp-map-stats">
+          <span><span className="lp-live" />Live data</span>
+          {dataLoaded && (
+            <>
+              <span style={{ color:'#dc3545' }}>{positiveCount} positive</span>
+              <span style={{ color:'#b07d05' }}>{suspectedCount} suspected</span>
+
+              <span style={{ color:'#0d6efd' }}>{mapClinics.length + 1} vet location{mapClinics.length + 1 !== 1 ? 's' : ''}</span>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+  return isFullscreen
+    ? createPortal(
+        <div style={{ position:'fixed', inset:0, zIndex:100020, background:'#0d1424' }}>
+          {mapCard}
+        </div>,
+        document.body
+      )
+    : mapCard;
+})()}
               </div>
             </Col>
           </Row>
