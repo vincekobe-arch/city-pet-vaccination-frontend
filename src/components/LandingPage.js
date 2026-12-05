@@ -483,16 +483,14 @@ const LandingPage = () => {
         .lp-map-item-ic { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
         .lp-map-item strong { display:block; font-size:1rem; color:#111827; margin-bottom:2px; }
         .lp-map-item span { font-size:0.9rem; color:#6b7280; line-height:1.55; }
-        .lp-map-card { background:#0d1424; border-radius:14px; overflow:hidden; border:none; box-shadow:0 24px 64px rgba(0,0,0,0.18), 0 4px 16px rgba(0,0,0,0.10); display:flex; flex-direction:column; }
+        .lp-map-card { background:#0d1424; border-radius:16px; overflow:hidden; border:none; box-shadow:none; display:flex; flex-direction:column; }
         .lp-map-fullscreen { width:100% !important; height:100% !important; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
 .lp-map-fullscreen .lp-map-foot { display:none !important; }
 .lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
 .lp-map-fullscreen .lp-map-el { height:100% !important; }
-        .lp-map-head { background:linear-gradient(135deg,#1a1a1a,#2d2d2d); padding:0.95rem 1.4rem; display:flex; align-items:center; gap:0.75rem; }
-        .lp-map-head-title { display:flex; align-items:center; gap:0.6rem; color:#fff; font-weight:700; font-size:0.9rem; min-width:0; }
-        .lp-map-head-title span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-        .lp-map-body { position:relative; overflow:hidden; background:#0d1424; }
-        .lp-map-el { height:420px; width:100%; }
+
+        .lp-map-body { position:relative; overflow:hidden; background:#0d1424; flex:1 1 auto; }
+        .lp-map-el { height:500px; width:100%; display:block; }
 
         .lp-map-btn-wrap { position:absolute; top:12px; right:12px; z-index:10; }
         .lp-map-btn { width:38px; height:38px; border:none; border-radius:10px; background:rgba(13,20,36,0.75); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; }
@@ -721,40 +719,34 @@ const LandingPage = () => {
               <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`}>
                 {(() => {
   const mapCard = (
-    <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`}>
-      <div className="lp-map-head">
-        <div className="lp-map-head-title" style={{ flex: 1 }}>
-          <i className="fas fa-map" style={{ color:'#ffc107' }} />
-          <span>Rabies Activity Map — Muntinlupa City</span>
-        </div>
-        {/* filter chips */}
-        {mapReady && (
-          <div style={{ display:'flex', gap:'0.4rem', flexWrap:'wrap', marginLeft:'auto' }}>
-            {[
-              { v:'all',              label:'All',       color:'#ffffff' },
-              { v:'positive_rabies',  label:'Positive',  color:'#dc3545' },
-              { v:'suspected_rabies', label:'Suspected', color:'#e0a800' },
-            ].map(f => (
-              <button
-                key={f.v}
-                type="button"
-                onClick={() => setMapFilter(f.v)}
-                style={{
-                  border:'none', borderRadius:'8px', padding:'0.28rem 0.65rem',
-                  fontSize:'0.72rem', fontWeight:700, cursor:'pointer',
-                  display:'flex', alignItems:'center', gap:'0.35rem',
-                  background: mapFilter === f.v ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.07)',
-                  color: mapFilter === f.v ? '#fff' : '#9aa6c2',
-                  transition:'all 0.2s',
-                }}
-              >
-                {f.v !== 'all' && <span style={{ width:7, height:7, borderRadius:'50%', background:f.color, display:'inline-block' }} />}
-                {f.label}
-              </button>
-            ))}
+    <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`} style={{ borderRadius: isFullscreen ? 0 : '16px' }}>
+      {/* overlaid top bar — same style as MapStatus */}
+      {mapReady && (
+        <div style={{ position:'absolute', top:12, left:12, right:12, zIndex:10, display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.5rem', pointerEvents:'none', flexWrap:'wrap' }}>
+          <div style={{ pointerEvents:'auto' }}>
+            <div style={{ display:'flex', padding:'4px', borderRadius:'12px', background:'rgba(13,20,36,0.78)', backdropFilter:'blur(8px)', boxShadow:'0 6px 20px rgba(0,0,0,0.25)', position:'relative' }}>
+              <span style={{ position:'absolute', top:4, bottom:4, left:4, width:80, borderRadius:'9px', background:'#ffffff', transition:'transform 0.35s cubic-bezier(0.22,1,0.36,1)', transform:`translateX(${['all','positive_rabies','suspected_rabies'].indexOf(mapFilter) * 80}px)` }} />
+              {[
+                { v:'all',             label:'All cases' },
+                { v:'positive_rabies', label:'Positive'  },
+                { v:'suspected_rabies',label:'Suspected' },
+              ].map(f => (
+                <button key={f.v} type="button" onClick={() => setMapFilter(f.v)}
+                  style={{ position:'relative', zIndex:1, width:80, border:'none', background:'transparent', color: mapFilter===f.v ? '#1f2328' : '#cfd6e4', fontSize:'0.78rem', fontWeight:600, padding:'0.42rem 0', borderRadius:'9px', cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center', gap:'0.4rem', transition:'color 0.25s ease' }}>
+                  {f.v !== 'all' && <span style={{ width:8, height:8, borderRadius:'50%', background: f.v==='positive_rabies'?'#dc3545':'#e0a800', display:'inline-block' }} />}
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-      </div>
+          <div style={{ display:'flex', alignItems:'center', gap:'0.5rem', pointerEvents:'auto' }}>
+            <span style={{ display:'inline-flex', alignItems:'center', gap:'0.45rem', fontSize:'0.78rem', fontWeight:600, color:'#ffffff', background:'rgba(13,20,36,0.78)', backdropFilter:'blur(8px)', padding:'0.5rem 0.8rem', borderRadius:'10px', boxShadow:'0 6px 20px rgba(0,0,0,0.25)' }}>
+              <span style={{ width:7, height:7, borderRadius:'50%', background: positiveCount ? '#dc3545' : '#22a855', display:'inline-block', boxShadow:`0 0 0 0 ${positiveCount?'rgba(220,53,69,0.5)':'rgba(34,168,85,0.5)'}` }} />
+              {dataLoaded ? `${positiveCount + suspectedCount} active ${positiveCount + suspectedCount === 1 ? 'case' : 'cases'}` : 'Loading…'}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div className="lp-map-body">
         <div ref={mapElRef} className="lp-map-el" />
@@ -807,14 +799,15 @@ const LandingPage = () => {
         )}
       </div>
 
-      <div className="lp-map-foot">
-        <div className="lp-map-stats">
-          <span><span className="lp-live" />Live data</span>
+            <div className="lp-map-foot" style={{ background:'#0d1424', borderTop:'1px solid rgba(255,255,255,0.08)' }}>
+        <div className="lp-map-stats" style={{ color:'#9aa6c2' }}>
+          <span style={{ display:'flex', alignItems:'center', gap:'0.35rem' }}>
+            <span className="lp-live" />Live data
+          </span>
           {dataLoaded && (
             <>
               <span style={{ color:'#dc3545' }}>{positiveCount} positive</span>
-              <span style={{ color:'#b07d05' }}>{suspectedCount} suspected</span>
-
+              <span style={{ color:'#e0a800' }}>{suspectedCount} suspected</span>
               <span style={{ color:'#0d6efd' }}>{mapClinics.length + 1} vet location{mapClinics.length + 1 !== 1 ? 's' : ''}</span>
             </>
           )}
