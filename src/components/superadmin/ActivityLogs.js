@@ -7,7 +7,7 @@ const ROLE_LABELS = {
   barangay_official: 'Admin',
   private_clinic: 'Private Clinic',
   super_admin: 'Super Admin',
-  pet_owner: 'Pet Owner',
+  pet_owner: 'Community',
 };
 
 const TYPE_OPTIONS = [
