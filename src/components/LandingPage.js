@@ -481,7 +481,7 @@ const LandingPage = () => {
         .lp-map-btn { width:38px; height:38px; border:none; border-radius:10px; background:rgba(13,20,36,0.75); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; }
         .lp-map-btn:hover { background:rgba(13,20,36,0.95); }
         .lp-map-btn:focus-visible { outline:2px solid #ffc107; outline-offset:2px; }
-        .lp-map-legend { position:absolute; top:12px; left:12px; z-index:6; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); border-radius:12px; padding:0.65rem 0.9rem; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
+        .lp-map-legend { position:absolute; top:60px; left:12px; z-index:6; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); border-radius:12px; padding:0.65rem 0.9rem; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
         .lp-map-legend div { display:flex; align-items:center; gap:0.5rem; }
         .lp-map-legend div + div { margin-top:0.35rem; }
         .lp-map-legend i.sw { width:9px; height:9px; border-radius:50%; display:block; flex-shrink:0; }
