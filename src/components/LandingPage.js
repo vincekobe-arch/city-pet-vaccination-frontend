@@ -311,20 +311,18 @@ const LandingPage = () => {
       if (isNaN(lat)||isNaN(lng)) return;
       const isPos = r.status==='positive_rabies';
       const color = isPos?'#dc3545':'#e0a800';
-      const emoji = isPos?'☣️':'⚠️';
 
       const m = new google.maps.Marker({
         position: { lat, lng },
         map,
         icon: {
           url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
-              <circle cx="14" cy="14" r="13" fill="${color}" stroke="white" stroke-width="2"/>
-              <text x="14" y="19" text-anchor="middle" font-size="13">${emoji}</text>
-              <rect x="12" y="27" width="4" height="9" rx="2" fill="rgba(0,0,0,0.25)"/>
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42">
+              <path d="M16 1C8 1 2 7 2 15c0 10 14 25 14 25s14-15 14-25C30 7 24 1 16 1z" fill="${color}" stroke="white" stroke-width="2"/>
+              <text x="16" y="21" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="15" fill="${isPos ? '#ffffff' : '#1f2328'}">${isPos ? '!' : '?'}</text>
             </svg>`)}`,
-          scaledSize: new google.maps.Size(28, 36),
-          anchor: new google.maps.Point(14, 36),
+          scaledSize: new google.maps.Size(32, 42),
+          anchor: new google.maps.Point(16, 41),
         },
         clickable: false,
       });
@@ -347,21 +345,21 @@ const LandingPage = () => {
       const lat=parseFloat(clinic.latitude), lng=parseFloat(clinic.longitude);
       if (isNaN(lat)||isNaN(lng)) return;
       const isCityVet = clinic.id==='cityvet';
-      const w = isCityVet ? 48 : 32, h = isCityVet ? 58 : 40;
-      const c = isCityVet ? 24 : 16, r = isCityVet ? 20 : 14;
+      const color = isCityVet ? '#ffc107' : '#0d6efd';
+      const size = isCityVet ? 40 : 32;
 
       const m = new google.maps.Marker({
         position: { lat, lng },
         map,
         icon: {
           url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-            <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-              <circle cx="${c}" cy="${isCityVet?22:16}" r="${r}" fill="${isCityVet?'#ffc107':'#0d6efd'}" stroke="white" stroke-width="2.5"/>
-              <text x="${c}" y="${isCityVet?28:21}" text-anchor="middle" font-size="${isCityVet?16:12}" fill="white">🏥</text>
-              <rect x="${c-2}" y="${isCityVet?42:30}" width="4" height="${isCityVet?10:8}" rx="2" fill="rgba(0,0,0,0.25)"/>
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+              <rect x="2" y="2" width="36" height="36" rx="10" fill="${color}" stroke="white" stroke-width="2.5"/>
+              <rect x="17" y="10" width="6" height="20" rx="1.5" fill="${isCityVet ? '#1f2328' : '#ffffff'}"/>
+              <rect x="10" y="17" width="20" height="6" rx="1.5" fill="${isCityVet ? '#1f2328' : '#ffffff'}"/>
             </svg>`)}`,
-          scaledSize: new google.maps.Size(w, h),
-          anchor: new google.maps.Point(c, h),
+          scaledSize: new google.maps.Size(size, size),
+          anchor: new google.maps.Point(size / 2, size / 2),
         },
         clickable: false,
       });
@@ -476,7 +474,7 @@ const LandingPage = () => {
         .lp-map-item strong { display:block; font-size:1rem; color:#111827; margin-bottom:2px; }
         .lp-map-item span { font-size:0.9rem; color:#6b7280; line-height:1.55; }
         .lp-map-card { background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px rgba(0,0,0,0.10), 0 4px 16px rgba(0,0,0,0.06); }
-        .lp-map-fullscreen { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; z-index:100020; border-radius:0 !important; display:flex; flex-direction:column; }
+        .lp-map-fullscreen { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; z-index:100020; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
         .lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
         .lp-map-fullscreen .lp-map-el { height:100% !important; }
         .lp-map-head { background:linear-gradient(135deg,#1a1a1a,#2d2d2d); padding:0.95rem 1.4rem; display:flex; align-items:center; gap:0.75rem; }
@@ -709,7 +707,7 @@ const LandingPage = () => {
             </Col>
 
             <Col lg={7}>
-              <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`}>
+              <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`} style={isFullscreen ? { transform: 'none' } : undefined}>
                 <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`}>
                   <div className="lp-map-head">
                     <div className="lp-map-head-title">
