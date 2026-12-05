@@ -494,9 +494,9 @@ const LandingPage = () => {
 
 
         /* CTA */
-        .lp-cta { padding:5rem 0; background:#1a1a1a; position:relative; overflow:hidden; }
-        .lp-cta h2 { font-size:2.6rem; font-weight:800; color:#fff; margin-bottom:1rem; }
-        .lp-cta p { font-size:1.15rem; color:rgba(255,255,255,0.6); max-width:540px; margin:0 auto 2.25rem; line-height:1.65; }
+        .lp-cta { padding:5rem 0; background:#ffffff; position:relative; overflow:hidden; }
+        .lp-cta h2 { font-size:2.6rem; font-weight:800; color:#111827; margin-bottom:1rem; }
+        .lp-cta p { font-size:1.15rem; color:#6b7280; max-width:540px; margin:0 auto 2.25rem; line-height:1.65; }
         .lp-cta-btns { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; }
 
         .lp-glow { position:fixed; width:320px; height:320px; border-radius:50%; pointer-events:none; z-index:9999; background:radial-gradient(circle, rgba(255,193,7,0.10) 0%, transparent 70%); transition:transform 0.4s ease; left:0; top:0; }
@@ -838,14 +838,14 @@ const LandingPage = () => {
         <div className="lp-blob" style={{ width:400, height:400, background:'#ffc107', opacity:0.06, top:'-20%', right:'-5%' }} />
         <div className="lp-blob" style={{ width:300, height:300, background:'#3b82f6', opacity:0.05, bottom:'-20%', left:'-5%' }} />
         <Container className="lp-zoom" style={{ textAlign:'center', position:'relative', zIndex:1 }}>
-          <span className="lp-eyebrow" style={{ color:'#ffc107' }}>Get Started Today</span>
+          <span className="lp-eyebrow">Get Started Today</span>
           <h2>Keep Your Pets Safe with PetUnity</h2>
           <p>Register your pets, keep their health records in one place, and stay informed about rabies activity in Muntinlupa City.</p>
           <div className="lp-cta-btns">
             <button className="lp-btn lp-btn-primary" onClick={() => navigate('/register')}>
               <i className="fas fa-user-plus" /> Create Account
             </button>
-            <button className="lp-btn lp-btn-ghost" onClick={() => navigate('/login')}>
+            <button className="lp-btn lp-btn-outline" onClick={() => navigate('/login')}>
               <i className="fas fa-sign-in-alt" /> Sign In
             </button>
           </div>
