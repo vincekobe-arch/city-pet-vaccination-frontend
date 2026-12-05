@@ -485,10 +485,11 @@ const LandingPage = () => {
         .lp-map-body { position:relative; overflow:hidden; background:#0d1424; }
         .lp-map-el { height:420px; width:100%; }
         .lp-map-scan { position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,rgba(255,193,7,0.6),transparent); animation:lpScan 4s linear infinite; pointer-events:none; z-index:5; }
-        .lp-map-fab { position:absolute; top:12px; left:12px; z-index:10; width:36px; height:36px; border:none; border-radius:10px; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; transition:background 0.2s ease, transform 0.2s ease; }
-        .lp-map-fab:hover { background:rgba(13,20,36,0.95); transform:translateY(-1px); }
-        .lp-map-fab:focus-visible { outline:2px solid #ffc107; outline-offset:2px; }
-        .lp-map-legend { position:absolute; top:12px; right:12px; z-index:6; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); border-radius:12px; padding:0.65rem 0.9rem; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
+        .lp-map-btn-wrap { position:absolute; top:12px; right:12px; z-index:10; }
+        .lp-map-btn { width:38px; height:38px; border:none; border-radius:10px; background:rgba(13,20,36,0.75); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; }
+        .lp-map-btn:hover { background:rgba(13,20,36,0.95); }
+        .lp-map-btn:focus-visible { outline:2px solid #ffc107; outline-offset:2px; }
+        .lp-map-legend { position:absolute; top:12px; left:12px; z-index:6; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); border-radius:12px; padding:0.65rem 0.9rem; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
         .lp-map-legend div { display:flex; align-items:center; gap:0.5rem; }
         .lp-map-legend div + div { margin-top:0.35rem; }
         .lp-map-legend i.sw { width:9px; height:9px; border-radius:50%; display:block; flex-shrink:0; }
@@ -498,9 +499,7 @@ const LandingPage = () => {
         .lp-map-foot { padding:0.75rem 1.25rem; border-top:1px solid #f0f0f0; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
         .lp-map-stats { display:flex; align-items:center; gap:0.9rem; flex-wrap:wrap; font-size:0.75rem; color:#6b7280; font-weight:600; }
         .lp-live { width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block; margin-right:0.35rem; animation:lpPulse 2s infinite; }
-        .lp-map-link { background:none; color:#1a1a1a; border:none; padding:0.3rem 0.1rem; font-size:0.78rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.4rem; transition:color 0.2s; }
-        .lp-map-link:hover { color:#d39e00; }
-        .lp-map-link:focus-visible { outline:2px solid #ffc107; outline-offset:2px; border-radius:4px; }
+
 
         /* CTA */
         .lp-cta { padding:5rem 0; background:#1a1a1a; position:relative; overflow:hidden; }
@@ -565,11 +564,11 @@ const LandingPage = () => {
           .lp-map-el { height:300px; }
           .lp-map-card { border-radius:16px; }
           .lp-map-head { padding:0.8rem 1rem; }
-          .lp-map-fab { width:32px; height:32px; top:8px; left:8px; }
-          .lp-map-legend { top:8px; right:8px; padding:0.5rem 0.65rem; }
+          .lp-map-btn-wrap { top:8px; right:8px; }
+          .lp-map-btn { width:34px; height:34px; }
+          .lp-map-legend { top:8px; left:8px; right:auto; padding:0.5rem 0.65rem; }
           .lp-map-legend span { font-size:0.62rem; }
           .lp-map-foot { padding:0.7rem 1rem; }
-          .lp-map-link { width:100%; justify-content:center; padding:0.6rem; font-size:0.8rem; }
           .lp-cta { padding:3.5rem 0; }
           .lp-cta h2 { font-size:1.7rem; }
           .lp-cta p { font-size:0.98rem; margin-bottom:1.75rem; }
@@ -735,15 +734,17 @@ const LandingPage = () => {
                     {mapReady && <div className="lp-map-scan" />}
 
                     {mapReady && (
-                      <button
-                        type="button"
-                        className="lp-map-fab"
-                        onClick={toggleMapFullscreen}
-                        title={isFullscreen ? 'Exit full screen' : 'Full screen'}
-                        aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
-                      >
-                        <i className={`fas ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
-                      </button>
+                      <div className="lp-map-btn-wrap">
+                        <button
+                          type="button"
+                          className="lp-map-btn"
+                          onClick={toggleMapFullscreen}
+                          title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                          aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                        >
+                          <i className={`fas ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
+                        </button>
+                      </div>
                     )}
 
                     <div className="lp-map-legend">
@@ -779,9 +780,6 @@ const LandingPage = () => {
                         </>
                       )}
                     </div>
-                    <button type="button" className="lp-map-link" onClick={() => navigate('/community/map-status')}>
-                      View full map page <i className="fas fa-arrow-right" />
-                    </button>
                   </div>
                 </div>
               </div>
