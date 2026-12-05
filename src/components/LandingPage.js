@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+
 import { Container, Row, Col } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { reportsAPI, clinicAPI } from '../services/api';
@@ -114,7 +114,6 @@ const LandingPage = () => {
   const [mapReports, setMapReports] = useState([]);
   const [mapClinics, setMapClinics] = useState([]);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [mapFilter,    setMapFilter]    = useState('all');
 
 
@@ -163,10 +162,9 @@ const LandingPage = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const [rRes, cRes, lRes] = await Promise.all([
+        const [rRes, cRes] = await Promise.all([
           reportsAPI.getMapReports(),
           clinicAPI.getAll(),
-
         ]);
         const rabies  = (rRes.data.reports || []).filter(r => r.status === 'positive_rabies' || r.status === 'suspected_rabies');
         const clinics = (cRes.data.clinics || []).filter(c => c.is_active == 1 && c.latitude && c.longitude);
@@ -384,13 +382,6 @@ const LandingPage = () => {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const toggleMapFullscreen = () => {
-    setIsFullscreen(f => !f);
-    setTimeout(() => {
-      if (window.google && mapInstanceRef.current) window.google.maps.event.trigger(mapInstanceRef.current, 'resize');
-    }, 300);
-  };
-
   return (
     <div className="lp-root">
       <style>{`
@@ -402,10 +393,7 @@ const LandingPage = () => {
         @media (min-width:1600px) { .lp-zoom { zoom:0.9; } }
         @media (min-width:1920px) { .lp-zoom { zoom:1; } }
         @media (max-width:768px)  { .lp-zoom { zoom:1; } }
-        .lp-map-fullscreen { zoom:1.3333; }
-        @media (min-width:1600px) { .lp-map-fullscreen { zoom:1.1111; } }
-        @media (min-width:1920px) { .lp-map-fullscreen { zoom:1; } }
-        @media (max-width:768px)  { .lp-map-fullscreen { zoom:1; } }
+
 
         @keyframes lpFloat     { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
         @keyframes lpFloatSlow { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
@@ -484,13 +472,10 @@ const LandingPage = () => {
         .lp-map-item strong { display:block; font-size:1rem; color:#111827; margin-bottom:2px; }
         .lp-map-item span { font-size:0.9rem; color:#6b7280; line-height:1.55; }
         .lp-map-card { background:#0d1424; border-radius:16px; overflow:hidden; border:none; box-shadow:none; display:flex; flex-direction:column; }
-        .lp-map-fullscreen { width:100% !important; height:100% !important; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
-.lp-map-fullscreen .lp-map-foot { display:none !important; }
-.lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
-.lp-map-fullscreen .lp-map-el { height:100% !important; }
 
-        .lp-map-body { position:relative; overflow:hidden; background:#0d1424; flex:1 1 auto; }
-        .lp-map-el { height:500px; width:100%; display:block; }
+
+        .lp-map-body { position:relative; overflow:hidden; background:#0d1424; }
+        .lp-map-el { height:480px; width:100%; display:block; position:relative; }
 
         .lp-map-btn-wrap { position:absolute; top:12px; right:12px; z-index:10; }
         .lp-map-btn { width:38px; height:38px; border:none; border-radius:10px; background:rgba(13,20,36,0.75); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; }
@@ -570,7 +555,7 @@ const LandingPage = () => {
           .lp-map-item span { font-size:0.85rem; }
           .lp-map-el { height:300px; }
           .lp-map-card { border-radius:16px; }
-          .lp-map-head { padding:0.8rem 1rem; }
+
           .lp-map-btn-wrap { top:8px; right:8px; }
           .lp-map-btn { width:34px; height:34px; }
           .lp-map-legend { top:8px; left:8px; right:auto; padding:0.5rem 0.65rem; }
@@ -719,7 +704,7 @@ const LandingPage = () => {
               <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`}>
                 {(() => {
   const mapCard = (
-    <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`} style={{ borderRadius: isFullscreen ? 0 : '16px' }}>
+    <div className="lp-map-card">
       {/* overlaid top bar — same style as MapStatus */}
       {mapReady && (
         <div style={{ position:'absolute', top:12, left:12, right:12, zIndex:10, display:'flex', alignItems:'center', justifyContent:'space-between', gap:'0.5rem', pointerEvents:'none', flexWrap:'wrap' }}>
@@ -763,11 +748,7 @@ const LandingPage = () => {
         {/* zoom + fullscreen controls */}
         {mapReady && (
           <div style={{ position:'absolute', right:12, bottom:16, zIndex:10, display:'flex', flexDirection:'column', gap:'6px' }}>
-            <button type="button" className="lp-map-btn" onClick={toggleMapFullscreen}
-              title={isFullscreen ? 'Exit full screen' : 'Full screen'}
-              aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}>
-              <i className={`fas ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
-            </button>
+
             <div style={{ borderRadius:'10px', overflow:'hidden' }}>
               <button type="button" className="lp-map-btn" onClick={() => { const m = mapInstanceRef.current; if(m) m.setZoom((m.getZoom()||13)+1); }} aria-label="Zoom in"><i className="fas fa-plus" /></button>
               <div style={{ height:'1px', background:'rgba(255,255,255,0.15)' }} />
@@ -815,14 +796,7 @@ const LandingPage = () => {
       </div>
     </div>
   );
-  return isFullscreen
-    ? createPortal(
-        <div style={{ position:'fixed', inset:0, zIndex:100020, background:'#0d1424' }}>
-          {mapCard}
-        </div>,
-        document.body
-      )
-    : mapCard;
+  return mapCard;
 })()}
               </div>
             </Col>
