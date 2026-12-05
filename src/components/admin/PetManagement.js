@@ -455,6 +455,22 @@ const loadPage = async (page, force = false) => {
       ]);
       allPets = archivedRes.data.pets || [];
       setOwners(ownersRes.data.owners || []);
+    } else if (filterStatus === 'trash') {
+      const [trashRes, ownersRes] = await Promise.all([
+        petAPI.trash(),
+        ownerAPI.getAllUnpaginated()
+      ]);
+      allPets = (trashRes.data.pets || []).map(p => {
+        // Calculate days until permanent deletion (30 days after deleted_at)
+        if (p.deleted_at) {
+          const deletedDate = new Date(p.deleted_at);
+          const permanentDate = new Date(deletedDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+          const daysLeft = Math.ceil((permanentDate - new Date()) / (1000 * 60 * 60 * 24));
+          p._daysLeft = daysLeft;
+        }
+        return p;
+      });
+      setOwners(ownersRes.data.owners || []);
     } else if (filterStatus === 'all') {
       const [activeRes, archivedRes, ownersRes] = await Promise.all([
         petAPI.getAllUnpaginated(),
@@ -467,7 +483,6 @@ const loadPage = async (page, force = false) => {
       ];
       setOwners(ownersRes.data.owners || []);
     } else if (filterSpecies !== 'all') {
-      // active + species filter: load all active pets and filter client-side
       const [activeRes, ownersRes] = await Promise.all([
         petAPI.getAllUnpaginated(),
         ownerAPI.getAllUnpaginated()
@@ -475,7 +490,6 @@ const loadPage = async (page, force = false) => {
       allPets = activeRes.data.pets || [];
       setOwners(ownersRes.data.owners || []);
     } else {
-      // active (default)
       const [petsRes, ownersRes] = await Promise.all([
         petAPI.getAll(page, itemsPerPage),
         ownerAPI.getAllUnpaginated()
@@ -491,7 +505,6 @@ const loadPage = async (page, force = false) => {
       return;
     }
 
-    // For archived/all: paginate client-side
     const speciesFiltered = filterSpecies === 'all'
       ? allPets
       : allPets.filter(p => p.species === filterSpecies);
@@ -657,7 +670,7 @@ const loadPage = async (page, force = false) => {
               <span className="pm-count">{totalPets}</span>
             </div>
             <div className="pm-seg" role="group" aria-label="Status">
-              {[['active', 'Active'], ['archived', 'Archived'], ['all', 'All']].map(([v, l]) => (
+              {[['active', 'Active'], ['archived', 'Archived'], ['trash', 'Trash'], ['all', 'All']].map(([v, l]) => (
                 <button key={v} type="button" className={filterStatus === v ? 'on' : ''} onClick={() => { setFilterStatus(v); setShowDropdown(null); }} aria-pressed={filterStatus === v}>{l}</button>
               ))}
             </div>
@@ -715,7 +728,7 @@ const loadPage = async (page, force = false) => {
               <div className="pm-empty">
                 <div className="ic"><i className="fas fa-paw" /></div>
                 <h6>No pets found</h6>
-                <p>{hasPetFilters || filterStatus !== 'active' ? 'Try changing or clearing the filters.' : 'No pets have been registered by owners yet.'}</p>
+                <p>{filterStatus === 'trash' ? 'No pets in trash.' : hasPetFilters || filterStatus !== 'active' ? 'Try changing or clearing the filters.' : 'No pets have been registered by owners yet.'}</p>
               </div>
             ) : (
               <div className="table-responsive" style={{ overflow: 'visible' }}>
@@ -769,9 +782,16 @@ const loadPage = async (page, force = false) => {
                             <div style={{ fontSize: '0.85rem' }}>{fmtPetDate(pet.registration_date || pet.created_at)}</div>
                           </td>
                           <td className="mobile-hide">
-                            <span className={`pm-pill ${pet.is_active ? 'on' : 'off'}`}>
-                              <i className={`fas ${pet.is_active ? 'fa-circle' : 'fa-archive'}`} />{pet.is_active ? 'Active' : 'Archived'}
-                            </span>
+                            {filterStatus === 'trash' ? (
+  <span className="pm-pill off" title={pet.deleted_at ? `Deleted: ${fmtPetDate(pet.deleted_at)}` : ''}>
+    <i className="fas fa-trash" />
+    {pet._daysLeft > 0 ? `${pet._daysLeft}d left` : 'Deleting soon'}
+  </span>
+) : (
+  <span className={`pm-pill ${pet.is_active ? 'on' : 'off'}`}>
+    <i className={`fas ${pet.is_active ? 'fa-circle' : 'fa-archive'}`} />{pet.is_active ? 'Active' : 'Archived'}
+  </span>
+)}
                           </td>
                           <td style={{ textAlign: 'right' }}>
                             <div style={{ position: 'relative', display: 'inline-block' }}>
