@@ -1772,7 +1772,7 @@ const handleRegisterPet = async (e) => {
                   <Form.Control className="pm-input" type="date" name="birth_date" value={registerFormData.birth_date}
                     onChange={handleRegisterFormChange} max={new Date().toISOString().split('T')[0]} disabled={registerLoading} />
                   {registerFormData.birth_date && (
-                    <div className="pm-hint ok"><i className="fas fa-birthday-cake" />{calculateAgeForRegistration(registerFormData.birth_date)} old</div>
+                    <div className="pm-hint ok"><i className="fas fa-birthday-cake" />{calculateAgeForRegistration(registerFormData.birth_date)}</div>
                   )}
                 </Col>
                 <Col md={6}>
@@ -2053,7 +2053,7 @@ const handleRegisterPet = async (e) => {
                   <Form.Control className="pm-input" type="date" name="birth_date" value={editFormData.birth_date}
                     onChange={handleEditFormChange} max={new Date().toISOString().split('T')[0]} disabled={updateLoading} />
                   {editFormData.birth_date && (
-                    <div className="pm-hint ok"><i className="fas fa-birthday-cake" />{calculateAgeForRegistration(editFormData.birth_date)} old</div>
+                    <div className="pm-hint ok"><i className="fas fa-birthday-cake" />{calculateAgeForRegistration(editFormData.birth_date)}</div>
                   )}
                 </Col>
                 <Col md={6}>
