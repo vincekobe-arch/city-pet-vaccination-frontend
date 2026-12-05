@@ -1,4 +1,4 @@
-import ReactDOM from 'react-dom';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Modal, Form } from 'react-bootstrap';
 import api, { scheduleAPI, barangayAPI, vaccinationAPI, dewormingAPI, inventoryAPI, handleAPIError } from '../../services/api';
@@ -52,7 +52,7 @@ const [allSchedules, setAllSchedules] = useState([]);
 
 
 const [showConfirmScheduleModal, setShowConfirmScheduleModal] = useState(false);
-const [showEventDiscardConfirm, setShowEventDiscardConfirm] = useState(false);  
+  
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [scheduleToDelete, setScheduleToDelete] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -673,19 +673,13 @@ const loadBatchAvailability = async (inventoryId, scheduleId = null) => {
     return inventory.find(i => i.item_type === 'microchip') || null;
   };
 
-const hasEventFormData = () => {
-    if (modalMode === 'edit') return false;
-    if (formData.schedule_type) return true;
-    if (formData.title?.trim()) return true;
-    if (formData.scheduled_date) return true;
-    if (formData.venue?.trim()) return true;
-    if (formData.description?.trim()) return true;
-    if (Object.keys(formData.vaccination_types).length > 0) return true;
-    if (formData.sterilization_species.length > 0) return true;
-    if (formData.pet_types_allowed.length > 0) return true;
-    if (formData.other_pet_types.length > 0) return true;
-    if (Object.keys(scheduleAllocations).length > 0) return true;
-    return false;
+  const handleCloseModal = () => {
+    setShowModal(false);
+    setError('');
+    setSelectedSchedule(null);
+    setModalMode('create');
+    setScheduleAllocations({});
+    setBatchAllocations({});
   };
 
   const handleOpenModal = (mode = 'create', schedule = null) => {    setModalMode(mode);
@@ -866,18 +860,7 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
   }
 };
 
-  const handleCloseModal = (force = false) => {
-    if (!force && hasEventFormData()) {
-      setShowEventDiscardConfirm(true);
-      return;
-    }
-    setShowModal(false);
-    setError('');
-    setSelectedSchedule(null);
-    setModalMode('create');
-    setScheduleAllocations({});
-    setBatchAllocations({});
-  };
+
 
   const handleCloseViewModal = () => {
     setShowViewModal(false);
@@ -1197,7 +1180,7 @@ end_time: schedule.end_time ? schedule.end_time.substring(0, 5) : '',
         }
       }
 
-      handleCloseModal(true);
+      handleCloseModal();
       setSchedulePageCache({});
       loadData(true, true);
       setTimeout(() => setSuccess(''), 5000);
@@ -2844,60 +2827,7 @@ return (
       </Modal.Footer>
     </Modal>
 
-    {showEventDiscardConfirm && ReactDOM.createPortal(
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 100000,
-          background: 'rgba(0,0,0,0.45)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zoom: 1,
-        }}>
-                  <div style={{
-            background: '#fff', borderRadius: '20px', padding: '2rem',
-            maxWidth: '400px', width: 'calc(100% - 2rem)',
-            boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
-            textAlign: 'center', animation: 'dropDown 0.3s ease-out',
-            zoom: 1,
-          }}>
-            <div style={{
-              width: '60px', height: '60px', borderRadius: '16px',
-              background: 'rgba(239,68,68,0.12)', margin: '0 auto 1rem',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.5rem', color: '#ef4444',
-            }}>
-              <i className="fas fa-exclamation-triangle" />
-            </div>
-            <h5 style={{ fontWeight: '700', color: '#1a1a1a', marginBottom: '0.4rem' }}>Discard this event?</h5>
-            <p style={{ fontSize: '0.88rem', color: '#6b7280', lineHeight: 1.55, marginBottom: '1.5rem' }}>
-              You have unsaved selections. If you close now, everything you entered will be lost.
-            </p>
-            <div style={{ display: 'flex', gap: '0.65rem' }}>
-              <button
-                onClick={() => setShowEventDiscardConfirm(false)}
-                style={{
-                  flex: 1, height: '44px', borderRadius: '12px',
-                  border: '1.5px solid #e5e7eb', background: '#fff',
-                  color: '#1a1a1a', fontWeight: '600', fontSize: '0.9rem',
-                  cursor: 'pointer',
-                }}>
-                Keep editing
-              </button>
-              <button
-                onClick={() => {
-                  setShowEventDiscardConfirm(false);
-                  handleCloseModal(true);
-                }}
-                style={{
-                  flex: 1, height: '44px', borderRadius: '12px',
-                  border: 'none', background: '#ef4444',
-                  color: '#fff', fontWeight: '700', fontSize: '0.9rem',
-                  cursor: 'pointer',
-                }}>
-                Discard
-              </button>
-            </div>
-          </div>
-        </div>
-      , document.body)}
+
 
     </>
   );
