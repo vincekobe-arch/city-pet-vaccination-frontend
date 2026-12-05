@@ -1214,6 +1214,17 @@ const handleRegisterPet = async (e) => {
       return;
     }
 
+    // Duplicate check: same name + species under this owner
+    const duplicate = pets.find(
+      p => p.name.trim().toLowerCase() === registerFormData.name.trim().toLowerCase() &&
+           p.species?.toLowerCase() === registerFormData.species.toLowerCase()
+    );
+    if (duplicate) {
+      setRegisterError(`You already have a ${registerFormData.species} named "${registerFormData.name}". Please use a different name.`);
+      setRegisterLoading(false);
+      return;
+    }
+
     try {
       const submitData = {
         ...registerFormData,
