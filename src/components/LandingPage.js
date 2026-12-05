@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Container, Row, Col } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { reportsAPI, clinicAPI } from '../services/api';
@@ -474,7 +475,8 @@ const LandingPage = () => {
         .lp-map-item strong { display:block; font-size:1rem; color:#111827; margin-bottom:2px; }
         .lp-map-item span { font-size:0.9rem; color:#6b7280; line-height:1.55; }
         .lp-map-card { background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px rgba(0,0,0,0.10), 0 4px 16px rgba(0,0,0,0.06); }
-        .lp-map-fullscreen { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; z-index:100020; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
+        .lp-map-fullscreen { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; margin:0; z-index:100020; border-radius:0 !important; border:none !important; box-shadow:none !important; display:flex; flex-direction:column; }
+        .lp-map-fullscreen .lp-map-foot { display:none !important; }
         .lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
         .lp-map-fullscreen .lp-map-el { height:100% !important; }
         .lp-map-head { background:linear-gradient(135deg,#1a1a1a,#2d2d2d); padding:0.95rem 1.4rem; display:flex; align-items:center; gap:0.75rem; }
@@ -707,7 +709,9 @@ const LandingPage = () => {
             </Col>
 
             <Col lg={7}>
-              <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`} style={isFullscreen ? { transform: 'none' } : undefined}>
+              <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`}>
+                {(() => {
+                  const mapCard = (
                 <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`}>
                   <div className="lp-map-head">
                     <div className="lp-map-head-title">
@@ -780,6 +784,9 @@ const LandingPage = () => {
                     </div>
                   </div>
                 </div>
+                  );
+                  return isFullscreen ? createPortal(mapCard, document.body) : mapCard;
+                })()}
               </div>
             </Col>
           </Row>
