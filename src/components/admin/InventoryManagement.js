@@ -887,11 +887,15 @@ const handleEventActionConfirm = async () => {
     const { schedule_id, schedule_type } = eventActionTarget;
 
     if (eventActionMode === 'cancel') {
+      // Cancel the event
       await scheduleAPI.update(schedule_id, {
         schedule_type,
         status: 'cancelled',
       });
+      // Remove its batch allocations so the conflict check clears
+      await inventoryAPI.saveScheduleAllocations(schedule_id, { allocations: [] });
       showSuccess(`"${eventActionTarget.title}" has been cancelled.`);
+
     } else {
       const newCap = parseInt(eventActionNewCapacity);
       if (isNaN(newCap) || newCap < 20) {
@@ -905,22 +909,19 @@ const handleEventActionConfirm = async () => {
         return;
       }
 
-      // For vaccination, update vaccine_shot_limits; for microchip, update max_capacity
       const payload = { schedule_type };
+
       if (schedule_type === 'vaccination') {
-        // Fetch the current vaccine_shot_limits and scale them proportionally
-        // or just update max_capacity — vaccination uses sum of shot limits as capacity
-        // We update each vaccine's shot limit proportionally to match the new total
         try {
           const evRes = await scheduleAPI.getById(schedule_id);
           const ev = evRes.data.schedule;
           const currentLimits = typeof ev.vaccine_shot_limits === 'string'
             ? JSON.parse(ev.vaccine_shot_limits)
             : (ev.vaccine_shot_limits || {});
-          const currentTotal = Object.values(currentLimits).reduce((s, v) => s + parseInt(v || 0), 0);
+          const currentTotal = Object.values(currentLimits)
+            .reduce((s, v) => s + parseInt(v || 0), 0);
 
           if (currentTotal > 0) {
-            // Scale each vaccine's shot limit proportionally
             const ratio = newCap / currentTotal;
             const newLimits = {};
             Object.entries(currentLimits).forEach(([k, v]) => {
@@ -934,14 +935,22 @@ const handleEventActionConfirm = async () => {
           payload.max_capacity = newCap;
         }
       } else {
+        // microchip
         payload.max_capacity = newCap;
       }
 
       await scheduleAPI.update(schedule_id, payload);
+
+      // If new capacity < allocated qty, also wipe the allocation for this event
+      // so the conflict resolves properly
+      if (newCap <= eventActionTarget.allocated_qty) {
+        await inventoryAPI.saveScheduleAllocations(schedule_id, { allocations: [] });
+      }
+
       showSuccess(`Capacity for "${eventActionTarget.title}" updated to ${newCap}.`);
     }
 
-    // Remove the resolved event from the conflict list
+    // Remove from conflict list
     setConflictData(prev => {
       if (!prev) return null;
       const remaining = prev.affectedEvents.filter(
@@ -951,6 +960,7 @@ const handleEventActionConfirm = async () => {
     });
     setShowEventActionModal(false);
     setEventActionTarget(null);
+
   } catch (e) {
     const { message } = handleAPIError(e);
     setError(message || 'Action failed. Please try again.');
