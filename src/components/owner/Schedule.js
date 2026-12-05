@@ -74,7 +74,7 @@ const [sterilizationSchedules, setSterilizationSchedules] = useState([]);
 const [otherSchedules, setOtherSchedules] = useState([]);
 const [myPets, setMyPets] = useState([]);
 const [vaccinationTypes, setVaccinationTypes] = useState([]);
-const [dewormingSchedules, setDewormingSchedules] = useState([]);
+
 const [microchipSchedules, setMicrochipSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -553,8 +553,6 @@ const [showRegisterDiscardConfirm, setShowRegisterDiscardConfirm] = useState(fal
     
     if (type === 'vaccination') {
   schedule = vaccinationSchedules.find(s => s.id === parseInt(id));
-} else if (type === 'deworming') {
-  schedule = dewormingSchedules.find(s => s.id === parseInt(id));
 } else if (type === 'seminar') {
   schedule = seminarSchedules.find(s => s.id === parseInt(id));
 } else if (type === 'sterilization') {
@@ -574,7 +572,7 @@ const [showRegisterDiscardConfirm, setShowRegisterDiscardConfirm] = useState(fal
       }, 100);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [loading, vaccinationSchedules, dewormingSchedules, seminarSchedules, sterilizationSchedules, otherSchedules, microchipSchedules]);
+}, [loading, vaccinationSchedules, seminarSchedules, sterilizationSchedules, otherSchedules, microchipSchedules]);
 
   // Only the first load shows the skeleton. Later reloads (after registering,
   // cancelling, etc.) update the data in place, so the page keeps its scroll position.
@@ -587,7 +585,6 @@ const [showRegisterDiscardConfirm, setShowRegisterDiscardConfirm] = useState(fal
       
       const [
   vacSchedulesRes, 
-  dewormSchedulesRes,
   semSchedulesRes, 
   sterilSchedulesRes,
   otherSchedulesRes,
@@ -597,7 +594,6 @@ const [showRegisterDiscardConfirm, setShowRegisterDiscardConfirm] = useState(fal
   inventoryRes
 ] = await Promise.all([
   scheduleAPI.getVaccinationSchedules(),
-  scheduleAPI.getDewormingSchedules(),
   scheduleAPI.getSeminarSchedules(),
   scheduleAPI.getSterilizationSchedules(),
   scheduleAPI.getOtherSchedules(),
@@ -613,10 +609,6 @@ const [showRegisterDiscardConfirm, setShowRegisterDiscardConfirm] = useState(fal
       const upcomingVaccinations = (vacSchedulesRes.data.schedules || [])
         .filter(s => new Date(s.scheduled_date) >= today && (s.status === 'scheduled' || s.status === 'ongoing'))
         .map(s => ({ ...s, type: 'vaccination' }));
-
-      const upcomingDewormings = (dewormSchedulesRes.data.schedules || [])
-        .filter(s => new Date(s.scheduled_date) >= today && (s.status === 'scheduled' || s.status === 'ongoing'))
-        .map(s => ({ ...s, type: 'deworming' }));
 
       const upcomingSeminars = (semSchedulesRes.data.schedules || [])
         .filter(s => new Date(s.scheduled_date) >= today && (s.status === 'scheduled' || s.status === 'ongoing'))
@@ -635,7 +627,6 @@ const upcomingMicrochips = (microchipSchedulesRes.data.schedules || [])
   .map(s => ({ ...s, type: 'microchip' }));
 
 setVaccinationSchedules(upcomingVaccinations);
-setDewormingSchedules(upcomingDewormings);
 setSeminarSchedules(upcomingSeminars);
 setSterilizationSchedules(upcomingSterilizations);
 setOtherSchedules(upcomingOthers);
@@ -646,7 +637,6 @@ setMicrochipSchedules(upcomingMicrochips);
 
       const allSchedules = [
   ...upcomingVaccinations, 
-  ...upcomingDewormings,
   ...upcomingSeminars, 
   ...upcomingSterilizations,
   ...upcomingOthers,
@@ -655,7 +645,6 @@ setMicrochipSchedules(upcomingMicrochips);
       // Load user's current registrations for all schedules
       const allScheduleIds = [
   ...upcomingVaccinations.map(s => ({ id: s.id, type: 'vaccination' })),
-  ...upcomingDewormings.map(s => ({ id: s.id, type: 'deworming' })),
   ...upcomingSeminars.map(s => ({ id: s.id, type: 'seminar' })),
   ...upcomingSterilizations.map(s => ({ id: s.id, type: 'sterilization' })),
   ...upcomingOthers.map(s => ({ id: s.id, type: 'other' })),
@@ -721,13 +710,6 @@ setMicrochipSchedules(upcomingMicrochips);
           reason: `Must be at least 3 months old (currently ${age.months} months old)` 
         };
       }
-    } else if (scheduleType === 'deworming') {
-      if (age.weeks < 2) {
-        return { 
-          meets: false, 
-          reason: `Must be at least 2 weeks old (currently ${age.weeks} weeks old)` 
-        };
-      }
     } else if (scheduleType === 'microchip') {
       if (age.months < 3) {
         return { 
@@ -736,10 +718,10 @@ setMicrochipSchedules(upcomingMicrochips);
         };
       }
     } else if (scheduleType === 'sterilization') {
-      if (age.months < 6) {
+      if (age.months < 3) {
         return { 
           meets: false, 
-          reason: `Must be at least 6 months old (currently ${age.months} months old)` 
+          reason: `Must be at least 3 months old (currently ${age.months} months old)` 
         };
       }
     }
@@ -750,7 +732,6 @@ setMicrochipSchedules(upcomingMicrochips);
   const getAllSchedules = () => {
   return [
     ...vaccinationSchedules, 
-    ...dewormingSchedules,
     ...seminarSchedules, 
     ...sterilizationSchedules,
     ...otherSchedules,
@@ -771,9 +752,6 @@ const getFilteredSchedules = () => {
   switch (activeTab) {
     case 'vaccination':
       schedules = vaccinationSchedules;
-      break;
-    case 'deworming':
-      schedules = dewormingSchedules;
       break;
     case 'seminar':
       schedules = seminarSchedules;
@@ -1003,8 +981,6 @@ const getFilteredSchedules = () => {
       let compatible = [];
 if (schedule.type === 'vaccination') {
   compatible = getCompatiblePetsForVaccination(schedule);
-} else if (schedule.type === 'deworming') {
-  compatible = getCompatiblePetsForDeworming(schedule);
 } else if (schedule.type === 'sterilization') {
   compatible = getCompatiblePetsForSterilization(schedule);
 } else if (schedule.type === 'seminar') {
@@ -1277,7 +1253,7 @@ const confirmCancelVaccine = async () => {
       setPendingVaccinationSubmit(true);
       setShowVaccinationConfirmModal(true);
       return;
-    } else if (['deworming', 'sterilization', 'microchip'].includes(scheduleType)) {
+    } else if (['sterilization', 'microchip'].includes(scheduleType)) {
       if (registrationData.pets_registered.length === 0) {
         setRegisterError('Please select at least one pet to register');
         return;
@@ -1321,7 +1297,7 @@ const confirmCancelVaccine = async () => {
             pet_id: pet.id,
             selected_vaccines: pet.selectedVaccines
           }));
-      } else if (scheduleType === 'deworming' || scheduleType === 'sterilization' || scheduleType === 'microchip' || scheduleType === 'other') {
+      } else if (scheduleType === 'sterilization' || scheduleType === 'microchip' || scheduleType === 'other') {
         // Check if pet selection is required for 'other' type
         if (scheduleType === 'other') {
           const petTypesAllowed = selectedSchedule?.pet_types_allowed;
@@ -1354,7 +1330,7 @@ const confirmCancelVaccine = async () => {
               return inv?.item_name || inv?.name || `Vaccine #${vid}`;
             })
           }));
-      } else if (['deworming', 'sterilization', 'microchip', 'other'].includes(scheduleType)) {
+      } else if (['sterilization', 'microchip', 'other'].includes(scheduleType)) {
         registeredPetsSummary = myPets
           .filter(p => registrationData.pets_registered.includes(p.id))
           .map(pet => ({ name: pet.name, species: pet.species, breed: pet.breed, vaccines: [] }));
@@ -1498,7 +1474,6 @@ const getVaccineDetails = (schedule) => {
   /* ---------------- Calendar + list helpers ---------------- */
   const TYPE_META = {
     vaccination:   { label: 'Vaccination',   color: '#e0a800', icon: 'fa-syringe' },
-    deworming:     { label: 'Deworming',     color: '#0d6efd', icon: 'fa-pills' },
     seminar:       { label: 'Seminar',       color: '#0aa2c0', icon: 'fa-graduation-cap' },
     sterilization: { label: 'Sterilization', color: '#198754', icon: 'fa-cut' },
     microchip:     { label: 'Microchip',     color: '#d63384', icon: 'fa-microchip' },
@@ -1573,7 +1548,6 @@ const getVaccineDetails = (schedule) => {
   const findScheduleByIdType = (id, type) => {
     const map = {
       vaccination: vaccinationSchedules,
-      deworming: dewormingSchedules,
       seminar: seminarSchedules,
       sterilization: sterilizationSchedules,
       other: otherSchedules,
@@ -1860,9 +1834,9 @@ const getVaccineDetails = (schedule) => {
             <div className="ev-panel ev-anim" style={{ '--d': '0.18s', padding: '1rem 1.25rem' }}>
               <div className="ev-chips" role="tablist" aria-label="Event type">
                 {[{ key: 'all', label: 'All events', icon: 'fa-th-large', count: getAllSchedules().length },
-                  ...['vaccination', 'deworming', 'seminar', 'sterilization', 'microchip', 'other'].map(k => ({
+                  ...['vaccination', 'seminar', 'sterilization', 'microchip', 'other'].map(k => ({
                     key: k, label: typeMeta(k).label, icon: typeMeta(k).icon,
-                    count: { vaccination: vaccinationSchedules, deworming: dewormingSchedules, seminar: seminarSchedules, sterilization: sterilizationSchedules, microchip: microchipSchedules, other: otherSchedules }[k].length,
+                    count: { vaccination: vaccinationSchedules, seminar: seminarSchedules, sterilization: sterilizationSchedules, microchip: microchipSchedules, other: otherSchedules }[k].length,
                   }))].map(tab => (
                   <button key={tab.key} type="button" role="tab" aria-selected={activeTab === tab.key}
                     className={`ev-chip${activeTab === tab.key ? ' active' : ''}`}
@@ -2027,7 +2001,7 @@ const getVaccineDetails = (schedule) => {
             {[
               { type: 'vaccination', age: '3 months' },
               { type: 'microchip', age: '3 months' },
-              { type: 'sterilization', age: '6 months' },
+              { type: 'sterilization', age: '3 months' },
             ].map(r => (
               <div key={r.type} className="ev-age" style={{ '--c': typeMeta(r.type).color }}>
                 <i className={`fas ${typeMeta(r.type).icon}`} />
@@ -2087,7 +2061,7 @@ const getVaccineDetails = (schedule) => {
           </div>
           <div className="ev-checklist">
             {[
-              { icon: 'fa-birthday-cake', text: `${{ vaccination: '3 months', deworming: '2 weeks', sterilization: '6 months', microchip: '3 months' }[scheduleType] || 'The required age'} old or above` },
+              { icon: 'fa-birthday-cake', text: `${{ vaccination: '3 months', sterilization: '3 months', microchip: '3 months' }[scheduleType] || 'The required age'} old or above` },
               { icon: 'fa-heartbeat', text: 'Healthy, with no signs of illness' },
               { icon: 'fa-paw', text: 'On a leash or in a carrier on the event day' },
             ].map((item, i) => (
@@ -2213,7 +2187,7 @@ const getVaccineDetails = (schedule) => {
           const place = s.custom_place || s.barangay_name;
           const parseList = (v) => { try { return Array.isArray(v) ? v : JSON.parse(v || '[]'); } catch (e) { return []; } };
           const petTypes = s.type === 'sterilization' ? parseList(s.sterilization_species)
-            : (s.type === 'deworming' || s.type === 'other') ? parseList(s.pet_types_allowed) : [];
+            : (s.type === 'other') ? parseList(s.pet_types_allowed) : [];
           const vaccines = s.type === 'vaccination' ? getVaccineDetails(s) : [];
           const info = [
             { icon: 'fa-calendar-day', label: 'Date', value: date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) },
@@ -2369,8 +2343,8 @@ const getVaccineDetails = (schedule) => {
           const timeLabel = s ? [formatClock(s.start_time), formatClock(s.end_time)].filter(Boolean).join(' – ') : '';
           const parseList = (v) => { try { return Array.isArray(v) ? v : JSON.parse(v || '[]'); } catch (e) { return []; } };
           const otherNeedsPets = scheduleType === 'other' && parseList(s?.pet_types_allowed).length > 0;
-          const usesPetPicker = ['vaccination', 'deworming', 'sterilization', 'microchip'].includes(scheduleType) || otherNeedsPets;
-          const ageRule = ['deworming', 'sterilization'].includes(scheduleType);
+          const usesPetPicker = ['vaccination', 'sterilization', 'microchip'].includes(scheduleType) || otherNeedsPets;
+          const ageRule = ['sterilization'].includes(scheduleType);
           // Events with no pet picker (seminar, "other" with no pet types) check conflicts at the owner level
           const ownerConflict = !usesPetPicker ? getOwnerTimeConflict(s) : null;
 
@@ -2395,7 +2369,7 @@ const getVaccineDetails = (schedule) => {
           const submitDisabled = registerLoading || !!ownerConflict || (
             scheduleType === 'vaccination'
               ? compatiblePets.filter(p => p.selectedVaccines && p.selectedVaccines.length > 0).length === 0
-              : (scheduleType === 'deworming' || scheduleType === 'sterilization' || scheduleType === 'microchip')
+              : (scheduleType === 'sterilization' || scheduleType === 'microchip')
                 ? registrationData.pets_registered.length === 0 && compatiblePets.filter(p => !p.isRegistered).length > 0
                 : scheduleType === 'other'
                   ? (otherNeedsPets ? registrationData.pets_registered.length === 0 : false)
@@ -2450,8 +2424,8 @@ const getVaccineDetails = (schedule) => {
               {age.meets && conflict && (
                 <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />Already registered to <strong>{conflict.title}</strong> at this same date and time.</div>
               )}
-              {age.meets && !conflict && !pet.birth_date && ['sterilization', 'deworming', 'microchip'].includes(scheduleType) && (
-                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />No birth date recorded. Please ensure your pet meets the minimum age: {scheduleType === 'sterilization' ? '6 months' : scheduleType === 'microchip' ? '3 months' : '2 weeks'} old.</div>
+              {age.meets && !conflict && !pet.birth_date && ['sterilization', 'microchip'].includes(scheduleType) && (
+                <div className="rg-note warn"><i className="fas fa-exclamation-triangle" />No birth date recorded. Please ensure your pet meets the minimum age: 3 months old.</div>
               )}
               </label>
             );

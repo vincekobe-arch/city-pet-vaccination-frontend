@@ -964,6 +964,21 @@ setError('');
 }
     };
 
+    // Vaccination "Next Due Date" only — weekends are not allowed (clinic is closed)
+    const handleVaccinationNextDueChange = (e) => {
+      const value = e.target.value;
+      if (value) {
+        const day = new Date(`${value}T00:00:00`).getDay();
+        if (day === 0 || day === 6) {
+          setError('Next due date cannot fall on a weekend (Saturday or Sunday). Please choose a weekday.');
+          return;
+        }
+      }
+      if (error) setError('');
+      if (success) setSuccess('');
+      setFormData(prev => ({ ...prev, vaccination_next_due_date: value }));
+    };
+
     const handleRecordTypeSelect = (type) => {
       setFormData(prev => ({
         ...prev,
@@ -994,6 +1009,8 @@ setError('');
               const today = new Date(); today.setHours(0,0,0,0);
               if (vd.getTime() === nd.getTime()) { setError('Vaccination date and next due date cannot be the same'); setFormLoading(false); return; }
               if (nd < today) { setError('Next due date cannot be in the past'); setFormLoading(false); return; }
+              const ndDay = nd.getDay();
+              if (ndDay === 0 || ndDay === 6) { setError('Next due date cannot fall on a weekend (Saturday or Sunday).'); setFormLoading(false); return; }
             }
             const editInvItem = inventoryItems.find(i => parseInt(i.id) === parseInt(formData.vaccination_type_id));
             await vaccinationAPI.update(editingRecord.id, {
@@ -1107,6 +1124,13 @@ setError('');
             
             if (nextDueDate < today) {
               setError('Next due date cannot be in the past');
+              setFormLoading(false);
+              return;
+            }
+
+            const nextDueDay = nextDueDate.getDay();
+            if (nextDueDay === 0 || nextDueDay === 6) {
+              setError('Next due date cannot fall on a weekend (Saturday or Sunday).');
               setFormLoading(false);
               return;
             }
@@ -2326,7 +2350,7 @@ const getSelectedPet = () => {
                               type="date"
                               name="vaccination_next_due_date"
                               value={formData.vaccination_next_due_date}
-                              onChange={handleChange}
+                              onChange={handleVaccinationNextDueChange}
                               min={(() => { const d = new Date(formData.vaccination_date); d.setDate(d.getDate() + 1); return d.toISOString().split('T')[0]; })()}
                               style={{
                                 borderRadius: '8px',
@@ -2334,6 +2358,7 @@ const getSelectedPet = () => {
                                 border: '2px solid #dee2e6'
                               }}
                             />
+                            <Form.Text className="text-muted">Weekends (Saturday and Sunday) are not available.</Form.Text>
                           </Form.Group>
                         </Col>
                       </Row>

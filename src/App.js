@@ -9,7 +9,7 @@ import { authAPI } from './services/api';
 
 // Common Components
 import Sidebar from './components/common/Sidebar';   // ← renamed from Navbar
-import Footer from './components/common/Footer';
+
 import Loading from './components/common/Loading';
 
 
@@ -98,7 +98,6 @@ const hasSidebar = !isLandingPage && !hiddenRoutes.some(r => location.pathname.i
         <Sidebar user={user} onLogout={onLogout} darkMode={darkMode} setDarkMode={setDarkMode} />
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
           <MainContent user={user} handleLogin={handleLogin} darkMode={darkMode} />
-          <Footer />
         </div>
       </div>
     );
@@ -136,7 +135,6 @@ function AppLayout({ user, onLogout, darkMode, setDarkMode, handleLogin }) {
       )}
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
         <MainContent user={user} handleLogin={handleLogin} darkMode={darkMode} />
-        <Footer />
       </div>
     </div>
   );

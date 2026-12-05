@@ -113,6 +113,7 @@ const LandingPage = () => {
   const [mapReports, setMapReports] = useState([]);
   const [mapClinics, setMapClinics] = useState([]);
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   /* scroll (throttled with requestAnimationFrame) */
   useEffect(() => {
@@ -277,10 +278,10 @@ const LandingPage = () => {
           map,
           center: { lat: o.lat, lng: o.lng },
           radius: 1000,
-          strokeColor:   isPos ? '#e00000' : '#f0c800',
+          strokeColor:   isPos ? '#dc3545' : '#e0a800',
           strokeOpacity: 0.85,
           strokeWeight:  2,
-          fillColor:     isPos ? '#e00000' : '#f0c800',
+          fillColor:     isPos ? '#dc3545' : '#e0a800',
           fillOpacity:   isPos ? 0.12 : 0.10,
           clickable: false,
         });
@@ -309,7 +310,7 @@ const LandingPage = () => {
       const lat=parseFloat(r.latitude), lng=parseFloat(r.longitude);
       if (isNaN(lat)||isNaN(lng)) return;
       const isPos = r.status==='positive_rabies';
-      const color = isPos?'#e00000':'#f0c800';
+      const color = isPos?'#dc3545':'#e0a800';
       const emoji = isPos?'☣️':'⚠️';
 
       const m = new google.maps.Marker({
@@ -375,6 +376,13 @@ const LandingPage = () => {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const toggleMapFullscreen = () => {
+    setIsFullscreen(f => !f);
+    setTimeout(() => {
+      if (window.google && mapInstanceRef.current) window.google.maps.event.trigger(mapInstanceRef.current, 'resize');
+    }, 300);
+  };
+
   return (
     <div className="lp-root">
       <style>{`
@@ -386,6 +394,10 @@ const LandingPage = () => {
         @media (min-width:1600px) { .lp-zoom { zoom:0.9; } }
         @media (min-width:1920px) { .lp-zoom { zoom:1; } }
         @media (max-width:768px)  { .lp-zoom { zoom:1; } }
+        .lp-map-fullscreen { zoom:1.3333; }
+        @media (min-width:1600px) { .lp-map-fullscreen { zoom:1.1111; } }
+        @media (min-width:1920px) { .lp-map-fullscreen { zoom:1; } }
+        @media (max-width:768px)  { .lp-map-fullscreen { zoom:1; } }
 
         @keyframes lpFloat     { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
         @keyframes lpFloatSlow { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
@@ -464,24 +476,31 @@ const LandingPage = () => {
         .lp-map-item strong { display:block; font-size:1rem; color:#111827; margin-bottom:2px; }
         .lp-map-item span { font-size:0.9rem; color:#6b7280; line-height:1.55; }
         .lp-map-card { background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 24px 64px rgba(0,0,0,0.10), 0 4px 16px rgba(0,0,0,0.06); }
-        .lp-map-head { background:linear-gradient(135deg,#1a1a1a,#2d2d2d); padding:0.95rem 1.4rem; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; }
+        .lp-map-fullscreen { position:fixed !important; inset:0; width:100vw !important; height:100vh !important; z-index:100020; border-radius:0 !important; display:flex; flex-direction:column; }
+        .lp-map-fullscreen .lp-map-body { flex:1 1 auto; }
+        .lp-map-fullscreen .lp-map-el { height:100% !important; }
+        .lp-map-head { background:linear-gradient(135deg,#1a1a1a,#2d2d2d); padding:0.95rem 1.4rem; display:flex; align-items:center; gap:0.75rem; }
         .lp-map-head-title { display:flex; align-items:center; gap:0.6rem; color:#fff; font-weight:700; font-size:0.9rem; min-width:0; }
         .lp-map-head-title span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .lp-map-body { position:relative; overflow:hidden; background:#0d1424; }
         .lp-map-el { height:420px; width:100%; }
         .lp-map-scan { position:absolute; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,rgba(255,193,7,0.6),transparent); animation:lpScan 4s linear infinite; pointer-events:none; z-index:5; }
-        .lp-map-legend { position:absolute; top:12px; right:12px; z-index:6; background:rgba(255,255,255,0.95); border-radius:12px; padding:0.65rem 0.9rem; box-shadow:0 4px 16px rgba(0,0,0,0.12); }
+        .lp-map-fab { position:absolute; top:12px; left:12px; z-index:10; width:36px; height:36px; border:none; border-radius:10px; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); box-shadow:0 6px 20px rgba(0,0,0,0.25); color:#fff; display:flex; align-items:center; justify-content:center; font-size:0.85rem; cursor:pointer; transition:background 0.2s ease, transform 0.2s ease; }
+        .lp-map-fab:hover { background:rgba(13,20,36,0.95); transform:translateY(-1px); }
+        .lp-map-fab:focus-visible { outline:2px solid #ffc107; outline-offset:2px; }
+        .lp-map-legend { position:absolute; top:12px; right:12px; z-index:6; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); border-radius:12px; padding:0.65rem 0.9rem; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
         .lp-map-legend div { display:flex; align-items:center; gap:0.5rem; }
         .lp-map-legend div + div { margin-top:0.35rem; }
-        .lp-map-legend i.sw { width:16px; height:16px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:8px; font-style:normal; flex-shrink:0; color:#fff; }
-        .lp-map-legend span { font-size:0.68rem; font-weight:600; color:#444; }
-        .lp-map-note { position:absolute; left:12px; bottom:12px; z-index:6; background:rgba(255,255,255,0.95); border-radius:10px; padding:0.45rem 0.8rem; font-size:0.75rem; font-weight:600; color:#065f46; display:flex; align-items:center; gap:0.45rem; box-shadow:0 4px 14px rgba(0,0,0,0.12); }
+        .lp-map-legend i.sw { width:9px; height:9px; border-radius:50%; display:block; flex-shrink:0; }
+        .lp-map-legend span { font-size:0.7rem; font-weight:600; color:#cfd6e4; }
+        .lp-map-note { position:absolute; left:12px; bottom:12px; z-index:6; background:rgba(13,20,36,0.78); backdrop-filter:blur(8px); border-radius:10px; padding:0.5rem 0.85rem; font-size:0.75rem; font-weight:600; color:#6ee7b7; display:flex; align-items:center; gap:0.45rem; box-shadow:0 6px 20px rgba(0,0,0,0.25); }
         .lp-map-msg { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.6rem; color:#a9b4cc; font-size:0.9rem; z-index:4; text-align:center; padding:1rem; }
         .lp-map-foot { padding:0.75rem 1.25rem; border-top:1px solid #f0f0f0; display:flex; align-items:center; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; }
         .lp-map-stats { display:flex; align-items:center; gap:0.9rem; flex-wrap:wrap; font-size:0.75rem; color:#6b7280; font-weight:600; }
         .lp-live { width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block; margin-right:0.35rem; animation:lpPulse 2s infinite; }
-        .lp-map-btn { background:#1a1a1a; color:#ffc107; border:none; border-radius:8px; padding:0.45rem 0.95rem; font-size:0.75rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.4rem; transition:background 0.2s; }
-        .lp-map-btn:hover { background:#333; }
+        .lp-map-link { background:none; color:#1a1a1a; border:none; padding:0.3rem 0.1rem; font-size:0.78rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:0.4rem; transition:color 0.2s; }
+        .lp-map-link:hover { color:#d39e00; }
+        .lp-map-link:focus-visible { outline:2px solid #ffc107; outline-offset:2px; border-radius:4px; }
 
         /* CTA */
         .lp-cta { padding:5rem 0; background:#1a1a1a; position:relative; overflow:hidden; }
@@ -490,6 +509,20 @@ const LandingPage = () => {
         .lp-cta-btns { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; }
 
         .lp-glow { position:fixed; width:320px; height:320px; border-radius:50%; pointer-events:none; z-index:9999; background:radial-gradient(circle, rgba(255,193,7,0.10) 0%, transparent 70%); transition:transform 0.4s ease; left:0; top:0; }
+
+        /* footer / contact */
+        .lp-footer { background:#ffffff; padding:3.5rem 0 1.75rem; border-top:1px solid #f0f1f3; }
+        .lp-footer-logo-badge { width:36px; height:36px; border-radius:10px; background:rgba(255,193,7,0.14); color:#d39e00; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+        .lp-footer-brand { margin:0; font-weight:800; color:#111827; font-size:1.15rem; }
+        .lp-footer-desc { color:#6b7280; font-size:0.95rem; line-height:1.65; max-width:420px; margin:0; }
+        .lp-footer-heading { font-weight:700; color:#d39e00; font-size:0.78rem; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:1rem; }
+        .lp-footer-contacts { display:flex; flex-direction:column; gap:0.85rem; }
+        .lp-contact-item { display:flex; align-items:center; gap:0.75rem; color:#374151; text-decoration:none; font-size:1rem; font-weight:600; transition:color 0.2s ease; }
+        .lp-contact-item:hover { color:#d39e00; }
+        .lp-contact-item.static { cursor:default; }
+        .lp-contact-ic { width:38px; height:38px; border-radius:11px; background:#fef3c7; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:0.95rem; flex-shrink:0; }
+        .lp-footer-hr { border-color:#eceef1; margin:2.25rem 0 1.25rem; }
+        .lp-footer-bottom { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.5rem; font-size:0.82rem; color:#9ca3af; }
 
         /* ── tablet ── */
         @media (max-width:991.98px) {
@@ -532,16 +565,21 @@ const LandingPage = () => {
           .lp-map-el { height:300px; }
           .lp-map-card { border-radius:16px; }
           .lp-map-head { padding:0.8rem 1rem; }
-          .lp-map-head .lp-dots { display:none; }
+          .lp-map-fab { width:32px; height:32px; top:8px; left:8px; }
           .lp-map-legend { top:8px; right:8px; padding:0.5rem 0.65rem; }
           .lp-map-legend span { font-size:0.62rem; }
           .lp-map-foot { padding:0.7rem 1rem; }
-          .lp-map-btn { width:100%; justify-content:center; padding:0.6rem; font-size:0.8rem; }
+          .lp-map-link { width:100%; justify-content:center; padding:0.6rem; font-size:0.8rem; }
           .lp-cta { padding:3.5rem 0; }
           .lp-cta h2 { font-size:1.7rem; }
           .lp-cta p { font-size:0.98rem; margin-bottom:1.75rem; }
           .lp-cta-btns { flex-direction:column; align-items:stretch; }
           .lp-cta-btns .lp-btn { width:100%; }
+          .lp-footer { padding:2.5rem 0 1.5rem; text-align:center; }
+          .lp-footer-desc { max-width:100%; margin:0 auto; }
+          .lp-footer-contacts { align-items:center; }
+          .lp-contact-item { font-size:0.9rem; }
+          .lp-footer-bottom { justify-content:center; text-align:center; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -673,16 +711,11 @@ const LandingPage = () => {
 
             <Col lg={7}>
               <div className={`lp-reveal lp-d2 ${mapSectionVisible?'visible':''}`}>
-                <div className="lp-map-card">
+                <div className={`lp-map-card${isFullscreen ? ' lp-map-fullscreen' : ''}`}>
                   <div className="lp-map-head">
                     <div className="lp-map-head-title">
                       <i className="fas fa-map" style={{ color:'#ffc107' }} />
                       <span>Rabies Activity Map — Muntinlupa City</span>
-                    </div>
-                    <div className="lp-dots" style={{ display:'flex', gap:'0.45rem' }}>
-                      {['#ff5f57','#febc2e','#28c840'].map(c => (
-                        <div key={c} style={{ width:10, height:10, borderRadius:'50%', background:c }} />
-                      ))}
                     </div>
                   </div>
 
@@ -701,15 +734,27 @@ const LandingPage = () => {
 
                     {mapReady && <div className="lp-map-scan" />}
 
+                    {mapReady && (
+                      <button
+                        type="button"
+                        className="lp-map-fab"
+                        onClick={toggleMapFullscreen}
+                        title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                        aria-label={isFullscreen ? 'Exit full screen' : 'Full screen'}
+                      >
+                        <i className={`fas ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
+                      </button>
+                    )}
+
                     <div className="lp-map-legend">
                       {[
-                        { color:'#e00000', label:'Positive Rabies' },
-                        { color:'#f0c800', label:'Suspected Rabies' },
+                        { color:'#dc3545', label:'Positive Rabies' },
+                        { color:'#e0a800', label:'Suspected Rabies' },
                         { color:'#ffc107', label:'City Vet' },
                         { color:'#0d6efd', label:'Private Clinic' },
                       ].map(l => (
                         <div key={l.label}>
-                          <i className="sw" style={{ background:l.color, border:'2px solid #fff', boxShadow:'0 0 0 1px rgba(0,0,0,0.08)' }} />
+                          <i className="sw" style={{ background:l.color }} />
                           <span>{l.label}</span>
                         </div>
                       ))}
@@ -728,14 +773,14 @@ const LandingPage = () => {
                       <span><span className="lp-live" />Live data</span>
                       {dataLoaded && (
                         <>
-                          <span style={{ color:'#e00000' }}>{positiveCount} positive</span>
-                          <span style={{ color:'#b38f00' }}>{suspectedCount} suspected</span>
+                          <span style={{ color:'#dc3545' }}>{positiveCount} positive</span>
+                          <span style={{ color:'#b07d05' }}>{suspectedCount} suspected</span>
                           <span style={{ color:'#0d6efd' }}>{mapClinics.length + 1} vet location{mapClinics.length + 1 !== 1 ? 's' : ''}</span>
                         </>
                       )}
                     </div>
-                    <button className="lp-map-btn" onClick={() => navigate('/community/map-status')}>
-                      <i className="fas fa-expand-alt" /> Open Full Map
+                    <button type="button" className="lp-map-link" onClick={() => navigate('/community/map-status')}>
+                      View full map page <i className="fas fa-arrow-right" />
                     </button>
                   </div>
                 </div>
@@ -792,6 +837,59 @@ const LandingPage = () => {
           </div>
         </Container>
       </section>
+
+      {/* ════ CONTACT ════ */}
+      <footer id="contact" className="lp-footer">
+        <Container className="lp-zoom">
+          <Row className="gy-4">
+            <Col md={5}>
+              <div className="d-flex align-items-center gap-2 mb-2">
+                <div className="lp-footer-logo-badge"><i className="fas fa-paw" /></div>
+                <h5 className="lp-footer-brand">PetUnity</h5>
+              </div>
+              <p className="lp-footer-desc">
+                An online platform for pet vaccination, deworming, sterilization and microchip records,
+                built for the Muntinlupa City community and the Office of the City Veterinarian.
+              </p>
+            </Col>
+            <Col md={7}>
+              <h6 className="lp-footer-heading">Office of the City Veterinarian</h6>
+              <div className="lp-footer-contacts">
+                <a href="tel:+6328862-2525" className="lp-contact-item">
+                  <span className="lp-contact-ic"><i className="fas fa-phone-alt" /></span>
+                  <span>(02) 8862-2525 loc. 3023</span>
+                </a>
+                <a href="mailto:cityveterinary.muntinlupa@gmail.com" className="lp-contact-item">
+                  <span className="lp-contact-ic"><i className="fas fa-envelope" /></span>
+                  <span>cityveterinary.muntinlupa@gmail.com</span>
+                </a>
+                <a
+                  href="https://www.facebook.com/OCVMuntinlupa"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="lp-contact-item"
+                >
+                  <span className="lp-contact-ic"><i className="fab fa-facebook" /></span>
+                  <span>Office of the City Veterinarian Muntinlupa City</span>
+                </a>
+                <div className="lp-contact-item static">
+                  <span className="lp-contact-ic"><i className="fas fa-map-marker-alt" /></span>
+                  <span>4th Floor, Annex Bldg., Muntinlupa City Hall, National Road, Putatan, Muntinlupa City</span>
+                </div>
+                <div className="lp-contact-item static">
+                  <span className="lp-contact-ic"><i className="fas fa-clock" /></span>
+                  <span>Monday to Friday, 7:00 AM – 4:00 PM</span>
+                </div>
+              </div>
+            </Col>
+          </Row>
+          <hr className="lp-footer-hr" />
+          <div className="lp-footer-bottom">
+            <span>© {new Date().getFullYear()} PetUnity · Built for the Muntinlupa City community</span>
+            <span>Not an official city government website</span>
+          </div>
+        </Container>
+      </footer>
     </div>
   );
 };
