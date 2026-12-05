@@ -674,6 +674,7 @@ const loadBatchAvailability = async (inventoryId, scheduleId = null) => {
   };
 
 const hasEventFormData = () => {
+    if (modalMode === 'edit') return false;
     if (formData.schedule_type) return true;
     if (formData.title?.trim()) return true;
     if (formData.scheduled_date) return true;
@@ -2146,8 +2147,10 @@ const totalPages = Math.ceil(totalSchedules / itemsPerPage);
                                             {batches.map(batch => {
                                               const isBatchSelected = scheduleAllocations[batch.id] !== undefined;
                                               const isExpired = batch.expiration_date && new Date(batch.expiration_date) < new Date();
-if (isExpired) return null;
+const eventDate = formData.scheduled_date ? new Date(formData.scheduled_date + 'T00:00:00') : null;
+const expiresBeforeEvent = eventDate && batch.expiration_date && new Date(batch.expiration_date + 'T00:00:00') < eventDate;
 const availableQty = batch.available_qty;
+if (isExpired || expiresBeforeEvent || (availableQty === 0 && !isBatchSelected)) return null;
 
 return (
   <div
@@ -2365,8 +2368,10 @@ return (
                                   {batches.map(batch => {
                                     const isBatchSelected = scheduleAllocations[batch.id] !== undefined;
                                     const isExpired = batch.expiration_date && new Date(batch.expiration_date) < new Date();
-if (isExpired) return null;
+const eventDate = formData.scheduled_date ? new Date(formData.scheduled_date + 'T00:00:00') : null;
+const expiresBeforeEvent = eventDate && batch.expiration_date && new Date(batch.expiration_date + 'T00:00:00') < eventDate;
 const availableQty = batch.available_qty;
+if (isExpired || expiresBeforeEvent || (availableQty === 0 && !isBatchSelected)) return null;
 return (
   <div
     key={batch.id}
