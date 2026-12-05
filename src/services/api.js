@@ -105,6 +105,7 @@ export const petAPI = {
     return api.post(`/pets/upload-photo/${id}`, formData);
   },
   archived: () => api.get('/pets/archived'),
+  inactive: () => api.get('/pets/inactive'),
   getPublic: (code) => api.get(`/pets/public/${code}`),
   archive: (id) => api.post(`/pets/archive/${id}`),
   unarchive: (id) => api.post(`/pets/unarchive/${id}`),
@@ -359,7 +360,8 @@ export const verificationAPI = {
 // Auth API
 export const authAPI = {
   login: (credentials) => api.post('/auth/login', credentials),
-  forgotPasswordSend:   (identifier)        => api.post('/auth/forgot-password', { step: 'send_code',   identifier }),
+  forgotPasswordSend:          (identifier)             => api.post('/auth/forgot-password', { step: 'send_code',           identifier }),
+  forgotPasswordSendToChosen:  (real_email)             => api.post('/auth/forgot-password', { step: 'send_code_to_chosen', real_email }),
   forgotPasswordVerify: (email, code)       => api.post('/auth/forgot-password', { step: 'verify_code', email, code }),
   forgotPasswordReset:  (email, code, new_password) => api.post('/auth/forgot-password', { step: 'reset', email, code, new_password }),
   register: (userData) => api.post('/auth/register', userData),

@@ -455,6 +455,13 @@ const loadPage = async (page, force = false) => {
       ]);
       allPets = archivedRes.data.pets || [];
       setOwners(ownersRes.data.owners || []);
+    } else if (filterStatus === 'inactive') {
+      const [inactiveRes, ownersRes] = await Promise.all([
+        petAPI.inactive(),
+        ownerAPI.getAllUnpaginated()
+      ]);
+      allPets = inactiveRes.data.pets || [];
+      setOwners(ownersRes.data.owners || []);
     } else if (filterStatus === 'trash') {
       const [trashRes, ownersRes] = await Promise.all([
         petAPI.trash(),
@@ -670,7 +677,7 @@ const loadPage = async (page, force = false) => {
               <span className="pm-count">{totalPets}</span>
             </div>
             <div className="pm-seg" role="group" aria-label="Status">
-              {[['active', 'Active'], ['archived', 'Archived'], ['trash', 'Trash'], ['all', 'All']].map(([v, l]) => (
+              {[['active', 'Active'], ['archived', 'Archived'], ['inactive', 'Inactive'], ['trash', 'Trash'], ['all', 'All']].map(([v, l]) => (
                 <button key={v} type="button" className={filterStatus === v ? 'on' : ''} onClick={() => { setFilterStatus(v); setShowDropdown(null); }} aria-pressed={filterStatus === v}>{l}</button>
               ))}
             </div>
@@ -728,7 +735,7 @@ const loadPage = async (page, force = false) => {
               <div className="pm-empty">
                 <div className="ic"><i className="fas fa-paw" /></div>
                 <h6>No pets found</h6>
-                <p>{filterStatus === 'trash' ? 'No pets in trash.' : hasPetFilters || filterStatus !== 'active' ? 'Try changing or clearing the filters.' : 'No pets have been registered by owners yet.'}</p>
+                <p>{filterStatus === 'trash' ? 'No pets in trash.' : filterStatus === 'inactive' ? 'No pets with inactive owners found.' : hasPetFilters || filterStatus !== 'active' ? 'Try changing or clearing the filters.' : 'No pets have been registered by owners yet.'}</p>
               </div>
             ) : (
               <div className="table-responsive" style={{ overflow: 'visible' }}>
@@ -786,6 +793,10 @@ const loadPage = async (page, force = false) => {
   <span className="pm-pill off" title={pet.deleted_at ? `Deleted: ${fmtPetDate(pet.deleted_at)}` : ''}>
     <i className="fas fa-trash" />
     {pet._daysLeft > 0 ? `${pet._daysLeft}d left` : 'Deleting soon'}
+  </span>
+) : filterStatus === 'inactive' ? (
+  <span className="pm-pill off" title={pet.owner_deactivated_at ? `Owner deactivated: ${fmtPetDate(pet.owner_deactivated_at)}` : ''}>
+    <i className="fas fa-user-slash" />Inactive
   </span>
 ) : (
   <span className={`pm-pill ${pet.is_active ? 'on' : 'off'}`}>

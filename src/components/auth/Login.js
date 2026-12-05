@@ -151,6 +151,7 @@ if (onLogin) {
   const [fpConfirmErr, setFpConfirmErr]   = React.useState('');
   const [fpFocused, setFpFocused]         = React.useState(null);
   const fpOtpRefs = React.useRef([]);
+  const [fpEmailChoices, setFpEmailChoices] = React.useState([]);
 
   // Persist forgot password session so reload restores state
   React.useEffect(() => {
@@ -173,7 +174,7 @@ if (onLogin) {
     setFpStep('email'); setFpEmail(''); setFpMaskedEmail(''); setFpRealEmail(''); setFpOtp('');
     setFpNewPw(''); setFpConfirmPw(''); setFpError(''); setFpSuccess('');
     setFpLoading(false); setFpPwErrors([]); setFpConfirmErr('');
-    setFpResendCooldown(0); setFpFocused(null);
+    setFpResendCooldown(0); setFpFocused(null); setFpEmailChoices([]);
     sessionStorage.removeItem('fp_open');
     sessionStorage.removeItem('fp_step');
     sessionStorage.removeItem('fp_email');
@@ -240,9 +241,15 @@ if (onLogin) {
     setFpLoading(true); setFpError('');
     try {
       const res = await authAPI.forgotPasswordSend(fpEmail.trim().toLowerCase());
-      setFpMaskedEmail(res.data.masked_email || fpEmail);
-      setFpRealEmail(res.data.real_email || fpEmail.trim().toLowerCase());
-      setFpSuccess('Verification code sent!'); setFpStep('otp'); fpStartResendCooldown();
+      if (res.data.choose_email) {
+        // Username matched — show email picker
+        setFpEmailChoices(res.data.email_choices || []);
+        setFpStep('choose_email');
+      } else {
+        setFpMaskedEmail(res.data.masked_email || fpEmail);
+        setFpRealEmail(res.data.real_email || fpEmail.trim().toLowerCase());
+        setFpSuccess('Verification code sent!'); setFpStep('otp'); fpStartResendCooldown();
+      }
     } catch (err) {
       const status = err.response?.status;
       if (status === 404) {
@@ -254,6 +261,19 @@ if (onLogin) {
       }
     }
     finally { setFpLoading(false); }
+  };
+
+  const fpHandleChooseEmail = async (choice) => {
+    setFpLoading(true); setFpError('');
+    try {
+      const res = await authAPI.forgotPasswordSendToChosen(choice.real);
+      setFpMaskedEmail(res.data.masked_email || choice.masked);
+      setFpRealEmail(res.data.real_email || choice.real);
+      setFpEmailChoices([]);
+      setFpSuccess('Verification code sent!'); setFpStep('otp'); fpStartResendCooldown();
+    } catch (err) {
+      setFpError(err.response?.data?.error || 'Failed to send code. Please try again.');
+    } finally { setFpLoading(false); }
   };
   const fpHandleVerifyOtp = async () => {
     if (fpOtp.length !== 6) { setFpError('Please enter the 6-digit code.'); return; }
@@ -340,7 +360,7 @@ if (onLogin) {
     boxShadow: disabled ? 'none' : '0 8px 24px rgba(255,193,7,0.35)', transition: 'all 0.3s',
   });
 
-  const fpSteps = { email: 1, otp: 2, reset: 3, done: 4 };
+  const fpSteps = { email: 1, choose_email: 1, otp: 2, reset: 3, done: 4 };
   const fpCurrentStep = fpSteps[fpStep] || 1;
 
   const WaveDots = ({ color = '#000' }) => (
@@ -615,6 +635,54 @@ if (onLogin) {
                       <div className="text-center mt-3">
                         <button onClick={closeFp} style={{ background:'none', border:'none', color:'#9ca3af', fontSize:'0.82rem', cursor:'pointer' }}>
                           <i className="fas fa-arrow-left me-1" />Back to Sign In
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ── fp: choose email ── */}
+                  {fpStep === 'choose_email' && (
+                    <div>
+                      <div className="text-center mb-4">
+                        <div style={{ width:60, height:60, borderRadius:'50%', background:'rgba(255,193,7,0.12)', display:'flex', alignItems:'center', justifyContent:'center', margin:'0 auto 1rem' }}>
+                          <i className="fas fa-envelope" style={{ fontSize:'1.5rem', color:'#ffc107' }} />
+                        </div>
+                        <h5 style={{ fontWeight:800, color:'#1a1a1a', marginBottom:'0.3rem' }}>Choose where to send the code</h5>
+                        <p style={{ color:'#9ca3af', fontSize:'0.875rem', marginBottom:0 }}>Select which email address should receive the verification code.</p>
+                      </div>
+                      {fpError && <div style={{ background:'rgba(239,68,68,0.08)', border:'1.5px solid rgba(239,68,68,0.25)', borderRadius:12, padding:'0.7rem 1rem', marginBottom:'1rem', color:'#ef4444', fontSize:'0.85rem', display:'flex', gap:8, alignItems:'center' }}><i className="fas fa-exclamation-circle" />{fpError}</div>}
+                      <div style={{ display:'flex', flexDirection:'column', gap:'0.65rem', marginBottom:'1.25rem' }}>
+                        {fpEmailChoices.map((choice, i) => (
+                          <button
+                            key={i}
+                            onClick={() => fpHandleChooseEmail(choice)}
+                            disabled={fpLoading}
+                            style={{
+                              display:'flex', alignItems:'center', gap:'0.75rem',
+                              padding:'0.9rem 1.1rem', borderRadius:14,
+                              border:'2px solid rgba(0,0,0,0.08)',
+                              background: fpLoading ? '#f3f4f6' : '#fff',
+                              cursor: fpLoading ? 'not-allowed' : 'pointer',
+                              textAlign:'left', transition:'all 0.2s',
+                            }}
+                            onMouseOver={e => { if (!fpLoading) { e.currentTarget.style.borderColor='#ffc107'; e.currentTarget.style.background='rgba(255,193,7,0.04)'; } }}
+                            onMouseOut={e  => { e.currentTarget.style.borderColor='rgba(0,0,0,0.08)'; e.currentTarget.style.background='#fff'; }}
+                          >
+                            <div style={{ width:38, height:38, borderRadius:'50%', background:'rgba(255,193,7,0.12)', display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                              <i className="fas fa-envelope" style={{ color:'#ffc107', fontSize:'0.9rem' }} />
+                            </div>
+                            <div style={{ minWidth:0 }}>
+                              <div style={{ fontSize:'0.72rem', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.05em', color:'#9ca3af', marginBottom:'0.1rem' }}>{choice.label}</div>
+                              <div style={{ fontWeight:700, color:'#1a1a1a', fontSize:'0.9rem', fontFamily:'ui-monospace, monospace' }}>{choice.masked}</div>
+                            </div>
+                            {fpLoading ? null : <i className="fas fa-chevron-right" style={{ color:'#d1d5db', fontSize:'0.8rem', marginLeft:'auto', flexShrink:0 }} />}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="text-center">
+                        <button onClick={() => { setFpStep('email'); setFpEmailChoices([]); setFpError(''); }}
+                          style={{ background:'none', border:'none', color:'#9ca3af', fontSize:'0.82rem', cursor:'pointer' }}>
+                          <i className="fas fa-arrow-left me-1" />Back
                         </button>
                       </div>
                     </div>

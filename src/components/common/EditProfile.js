@@ -39,6 +39,17 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
   });
   const [secondaryEmailChecking, setSecondaryEmailChecking] = useState(false);
   const [secondaryEmailOk, setSecondaryEmailOk] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [newEmailError, setNewEmailError] = useState('');
+  const [newEmailChecking, setNewEmailChecking] = useState(false);
+  const [newEmailOk, setNewEmailOk] = useState(false);
+  const [showEmailVerify, setShowEmailVerify] = useState(false);
+  const [emailVerifyCode, setEmailVerifyCode] = useState('');
+  const [emailVerifyLoading, setEmailVerifyLoading] = useState(false);
+  const [emailVerifyError, setEmailVerifyError] = useState('');
+  const [emailResendCooldown, setEmailResendCooldown] = useState(0);
+  const [emailCodeExpiry, setEmailCodeExpiry] = useState(0);
+  const [emailVerifySuccess, setEmailVerifySuccess] = useState('');
 
   const isClinic = user?.role === 'private_clinic';
   const isAdmin = user?.role === 'barangay_official';
@@ -167,6 +178,103 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
   const blockDigits = (e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); };
 
   const toggleShow = (field) => setShowPasswords(prev => ({ ...prev, [field]: !prev[field] }));
+
+  const startEmailExpiry = () => {
+    setEmailCodeExpiry(120);
+    const iv = setInterval(() => {
+      setEmailCodeExpiry(prev => { if (prev <= 1) { clearInterval(iv); return 0; } return prev - 1; });
+    }, 1000);
+  };
+
+  const formatExpiry = (secs) => {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m}:${s.toString().padStart(2, '0')}`;
+  };
+
+  const validateNewEmail = (val) => {
+    if (!val) { setNewEmailError(''); setNewEmailOk(false); return; }
+    const lower = val.toLowerCase().trim();
+    if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(lower)) {
+      setNewEmailError('Invalid email format'); setNewEmailOk(false); return;
+    }
+    if (!lower.split('@')[1]?.endsWith('.com')) {
+      setNewEmailError('Email domain must end with .com'); setNewEmailOk(false); return;
+    }
+    if (lower === (user?.email || '').toLowerCase()) {
+      setNewEmailError('New email must be different from your current email'); setNewEmailOk(false); return;
+    }
+    setNewEmailError('checking');
+    setNewEmailChecking(true);
+    clearTimeout(window._newEmailTimer);
+    window._newEmailTimer = setTimeout(async () => {
+      try {
+        const res = await api.post('/auth/check-secondary-email', { email: lower, user_id: user?.id });
+        if (res.data.exists) {
+          setNewEmailError('This email is already in use'); setNewEmailOk(false);
+        } else {
+          setNewEmailError(''); setNewEmailOk(true);
+        }
+      } catch { setNewEmailError(''); setNewEmailOk(true); }
+      finally { setNewEmailChecking(false); }
+    }, 500);
+  };
+
+  const handleSendEmailVerification = async () => {
+    if (!newEmailOk || newEmailChecking) return;
+    setEmailVerifyLoading(true);
+    setEmailVerifyError('');
+    try {
+      await api.post('/verification/send', { email: newEmail.toLowerCase().trim(), name: formData.first_name });
+      setShowEmailVerify(true);
+      setEmailVerifyCode('');
+      startEmailExpiry();
+    } catch (err) {
+      setNewEmailError(err.response?.data?.error || 'Failed to send verification code.');
+    } finally { setEmailVerifyLoading(false); }
+  };
+
+  const handleVerifyAndChangeEmail = async () => {
+    if (emailVerifyCode.length !== 6 || emailCodeExpiry === 0) return;
+    setEmailVerifyLoading(true);
+    setEmailVerifyError('');
+    try {
+      await api.post('/verification/verify', { email: newEmail.toLowerCase().trim(), code: emailVerifyCode });
+      // Email verified — now update the account
+      await api.put(`/owners/${user.id}`, { email: newEmail.toLowerCase().trim() });
+      const token = getToken();
+      if (token) {
+        setAuth(token, { ...user, email: newEmail.toLowerCase().trim() });
+      }
+      setShowEmailVerify(false);
+      setNewEmail('');
+      setNewEmailOk(false);
+      setNewEmailError('');
+      setEmailVerifyCode('');
+      showToast('Email address updated successfully.');
+    } catch (err) {
+      setEmailVerifyError(err.response?.data?.error || err.response?.data?.message || 'Invalid or expired code.');
+    } finally { setEmailVerifyLoading(false); }
+  };
+
+  const handleResendEmailCode = async () => {
+    if (emailResendCooldown > 0) return;
+    setEmailVerifyLoading(true);
+    setEmailVerifyError('');
+    try {
+      await api.post('/verification/send', { email: newEmail.toLowerCase().trim(), name: formData.first_name });
+      setEmailVerifyCode('');
+      startEmailExpiry();
+      setEmailVerifySuccess('A new code was sent to your new email.');
+      setTimeout(() => setEmailVerifySuccess(''), 4000);
+      setEmailResendCooldown(60);
+      const iv = setInterval(() => {
+        setEmailResendCooldown(prev => { if (prev <= 1) { clearInterval(iv); return 0; } return prev - 1; });
+      }, 1000);
+    } catch (err) {
+      setEmailVerifyError(err.response?.data?.error || 'Failed to resend code.');
+    } finally { setEmailVerifyLoading(false); }
+  };
 
   const toastTimer = useRef(null);
   const showToast = (msg) => {
@@ -578,8 +686,57 @@ const copyResetField = async (text, field) => {
                 <div className="ep-field">
                   <label className="ep-label" htmlFor="ep-email">Email</label>
                   <input id="ep-email" className="ep-input" type="email" value={user?.email || ''} readOnly />
-                  <div className="ep-field-msg"><i className="fas fa-lock" />Email can't be changed</div>
+                  {isOwner ? (
+                    <div className="ep-field-msg"><i className="fas fa-info-circle" />To change your email, use the field below</div>
+                  ) : (
+                    <div className="ep-field-msg"><i className="fas fa-lock" />Email can't be changed</div>
+                  )}
                 </div>
+
+                {isOwner && (
+                  <div className="ep-field">
+                    <label className="ep-label">New email address<span className="opt">(optional)</span></label>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <div style={{ position: 'relative', flex: 1 }}>
+                        <input
+                          className={`ep-input${newEmailError && newEmailError !== 'checking' ? ' err' : newEmailOk ? ' ok' : ''}`}
+                          type="email"
+                          value={newEmail}
+                          onChange={e => { setNewEmail(e.target.value); validateNewEmail(e.target.value); }}
+                          placeholder="newemail@gmail.com"
+                          disabled={emailVerifyLoading}
+                          maxLength={150}
+                        />
+                        {newEmailChecking && (
+                          <span style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#e0a800', fontSize: '0.8rem' }}>
+                            <i className="fas fa-circle-notch fa-spin" />
+                          </span>
+                        )}
+                        {!newEmailChecking && newEmail && (
+                          <span style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.85rem' }}>
+                            {newEmailOk
+                              ? <i className="fas fa-check-circle" style={{ color: '#198754' }} />
+                              : newEmailError && newEmailError !== 'checking' ? <i className="fas fa-times-circle" style={{ color: '#dc3545' }} /> : null}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="ep-btn primary"
+                        style={{ minWidth: 'auto', padding: '0 1rem', whiteSpace: 'nowrap' }}
+                        disabled={!newEmailOk || newEmailChecking || emailVerifyLoading}
+                        onClick={handleSendEmailVerification}
+                      >
+                        {emailVerifyLoading ? <span className="ep-dots"><span /><span /><span /></span> : <><i className="fas fa-envelope" />Verify</>}
+                      </button>
+                    </div>
+                    {newEmailError && newEmailError !== 'checking'
+                      ? <div className="ep-field-msg err"><i className="fas fa-exclamation-circle" />{newEmailError}</div>
+                      : newEmailOk
+                      ? <div className="ep-field-msg ok"><i className="fas fa-check-circle" />Email available — click Verify to send a code</div>
+                      : <div className="ep-field-msg"><i className="fas fa-info-circle" />Enter a new email and verify it to update your address</div>}
+                  </div>
+                )}
 
                 <Row className="g-3 mb-3">
                   <Col xs={12} md={4}>
@@ -937,6 +1094,119 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
                   cursor: 'pointer',
                 }}>
                 Discard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Email verification modal */}
+      {showEmailVerify && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1070, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem', maxWidth: '420px', width: 'calc(100% - 2rem)', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', textAlign: 'center', animation: 'epIn 0.3s ease-out' }}>
+            <div style={{ width: '58px', height: '58px', borderRadius: '16px', background: 'rgba(255,193,7,0.14)', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', color: '#e0a800' }}>
+              <i className="fas fa-envelope-open-text" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: darkMode ? '#f0f0f0' : '#1a1a1a', marginBottom: '0.4rem' }}>Verify your new email</h5>
+            <p style={{ fontSize: '0.88rem', color: darkMode ? '#9a9a9a' : '#6b7280', lineHeight: 1.55, marginBottom: '0.5rem' }}>
+              We sent a 6-digit code to
+            </p>
+            <p style={{ fontWeight: '700', color: '#e0a800', marginBottom: '1.25rem', fontSize: '0.95rem' }}>{newEmail}</p>
+
+            {emailVerifyError && (
+              <div style={{ background: 'rgba(220,53,69,0.08)', border: '1px solid rgba(220,53,69,0.25)', borderRadius: '10px', padding: '0.65rem 0.9rem', marginBottom: '1rem', fontSize: '0.85rem', color: '#dc3545', display: 'flex', gap: '0.5rem', alignItems: 'center', textAlign: 'left' }}>
+                <i className="fas fa-exclamation-circle" />{emailVerifyError}
+              </div>
+            )}
+            {emailVerifySuccess && (
+              <div style={{ background: 'rgba(25,135,84,0.08)', border: '1px solid rgba(25,135,84,0.25)', borderRadius: '10px', padding: '0.65rem 0.9rem', marginBottom: '1rem', fontSize: '0.85rem', color: '#198754', display: 'flex', gap: '0.5rem', alignItems: 'center', textAlign: 'left' }}>
+                <i className="fas fa-check-circle" />{emailVerifySuccess}
+              </div>
+            )}
+
+            {/* OTP boxes */}
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              {[0,1,2,3,4,5].map(i => (
+                <input
+                  key={i}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={emailVerifyCode[i] || ''}
+                  disabled={emailVerifyLoading}
+                  onChange={e => {
+                    const digit = e.target.value.replace(/\D/g, '').slice(-1);
+                    const arr = emailVerifyCode.split('');
+                    arr[i] = digit || '';
+                    const next = arr.join('').slice(0, 6);
+                    setEmailVerifyCode(next);
+                    if (digit && i < 5) document.getElementById(`ep-otp-${i+1}`)?.focus();
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Backspace' && !emailVerifyCode[i] && i > 0) {
+                      document.getElementById(`ep-otp-${i-1}`)?.focus();
+                      const arr = emailVerifyCode.split('');
+                      arr[i-1] = '';
+                      setEmailVerifyCode(arr.join(''));
+                      e.preventDefault();
+                    }
+                  }}
+                  onPaste={e => {
+                    e.preventDefault();
+                    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                    if (pasted) { setEmailVerifyCode(pasted); document.getElementById(`ep-otp-${Math.min(pasted.length, 5)}`)?.focus(); }
+                  }}
+                  id={`ep-otp-${i}`}
+                  style={{
+                    width: '44px', height: '52px', borderRadius: '12px',
+                    border: emailVerifyCode[i] ? '2.5px solid #e0a800' : `2.5px dashed ${darkMode ? '#444' : '#d1d5db'}`,
+                    fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'center',
+                    background: darkMode ? '#1a1a1a' : 'rgba(255,193,7,0.04)',
+                    color: darkMode ? '#f0f0f0' : '#1a1a1a', outline: 'none',
+                  }}
+                />
+              ))}
+            </div>
+
+            <div style={{ marginBottom: '1.25rem', fontSize: '0.84rem' }}>
+              {emailCodeExpiry > 0 ? (
+                <span style={{ color: emailCodeExpiry <= 30 ? '#dc3545' : (darkMode ? '#9a9a9a' : '#6b7280'), fontWeight: emailCodeExpiry <= 30 ? '700' : '400' }}>
+                  <i className="fas fa-clock me-1" />Code expires in <strong>{formatExpiry(emailCodeExpiry)}</strong>
+                </span>
+              ) : (
+                <span style={{ color: '#dc3545', fontWeight: '700' }}>
+                  <i className="fas fa-times-circle me-1" />Code expired — please resend
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="ep-btn primary"
+              style={{ width: '100%', marginBottom: '0.65rem' }}
+              disabled={emailVerifyLoading || emailVerifyCode.length !== 6 || emailCodeExpiry === 0}
+              onClick={handleVerifyAndChangeEmail}
+            >
+              {emailVerifyLoading ? <span className="ep-dots"><span /><span /><span /></span> : <><i className="fas fa-check" />Confirm & Update Email</>}
+            </button>
+
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="ep-btn ghost"
+                style={{ flex: 1 }}
+                disabled={emailVerifyLoading || emailResendCooldown > 0}
+                onClick={handleResendEmailCode}
+              >
+                {emailResendCooldown > 0 ? `Resend in ${emailResendCooldown}s` : <><i className="fas fa-redo" />Resend</>}
+              </button>
+              <button
+                type="button"
+                className="ep-btn ghost"
+                style={{ flex: 1 }}
+                disabled={emailVerifyLoading}
+                onClick={() => { setShowEmailVerify(false); setEmailVerifyCode(''); setEmailVerifyError(''); }}
+              >
+                Cancel
               </button>
             </div>
           </div>

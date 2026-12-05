@@ -372,7 +372,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
   const CACHE_TTL = 60_000;
 
     const loadPage = async (page, force = false) => {
-    const cacheKey = `${page}`;
+    const cacheKey = `${page}_${filterStatus}_${filterSpecies}`;
     const cached = pageCache[cacheKey];
     if (!force && cached && Date.now() - cached.ts < CACHE_TTL) {
       setPets(cached.pets);
@@ -382,16 +382,80 @@ const [dropdownUp, setDropdownUp] = useState(false);
 
     page === 1 ? setLoading(true) : setPageLoading(true);
     try {
-      const [petsRes, ownersRes] = await Promise.all([
-        petAPI.getAll(page, itemsPerPage),
-        ownerAPI.getAllUnpaginated()
-      ]);
-      const newPets = petsRes.data.pets || [];
-      const total  = petsRes.data.total ?? newPets.length;
+      let allPets = [];
 
-      setPageCache({ [cacheKey]: { pets: newPets, total, ts: Date.now() } });
-      setPets(newPets);
-      setOwners(ownersRes.data.owners || []);
+      if (filterStatus === 'archived') {
+        const [archivedRes, ownersRes] = await Promise.all([
+          petAPI.archived(),
+          ownerAPI.getAllUnpaginated()
+        ]);
+        allPets = archivedRes.data.pets || [];
+        setOwners(ownersRes.data.owners || []);
+      } else if (filterStatus === 'inactive') {
+        const [inactiveRes, ownersRes] = await Promise.all([
+          petAPI.inactive(),
+          ownerAPI.getAllUnpaginated()
+        ]);
+        allPets = inactiveRes.data.pets || [];
+        setOwners(ownersRes.data.owners || []);
+      } else if (filterStatus === 'trash') {
+        const [trashRes, ownersRes] = await Promise.all([
+          petAPI.trash(),
+          ownerAPI.getAllUnpaginated()
+        ]);
+        allPets = (trashRes.data.pets || []).map(p => {
+          if (p.deleted_at) {
+            const deletedDate = new Date(p.deleted_at);
+            const permanentDate = new Date(deletedDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+            const daysLeft = Math.ceil((permanentDate - new Date()) / (1000 * 60 * 60 * 24));
+            p._daysLeft = daysLeft;
+          }
+          return p;
+        });
+        setOwners(ownersRes.data.owners || []);
+      } else if (filterStatus === 'all') {
+        const [activeRes, archivedRes, ownersRes] = await Promise.all([
+          petAPI.getAllUnpaginated(),
+          petAPI.archived(),
+          ownerAPI.getAllUnpaginated()
+        ]);
+        allPets = [
+          ...(activeRes.data.pets || []),
+          ...(archivedRes.data.pets || [])
+        ];
+        setOwners(ownersRes.data.owners || []);
+      } else if (filterSpecies !== 'all') {
+        const [activeRes, ownersRes] = await Promise.all([
+          petAPI.getAllUnpaginated(),
+          ownerAPI.getAllUnpaginated()
+        ]);
+        allPets = activeRes.data.pets || [];
+        setOwners(ownersRes.data.owners || []);
+      } else {
+        const [petsRes, ownersRes] = await Promise.all([
+          petAPI.getAll(page, itemsPerPage),
+          ownerAPI.getAllUnpaginated()
+        ]);
+        const newPets = petsRes.data.pets || [];
+        const total = petsRes.data.total ?? newPets.length;
+        setOwners(ownersRes.data.owners || []);
+        setPageCache(prev => ({ ...prev, [cacheKey]: { pets: newPets, total, ts: Date.now() } }));
+        setPets(newPets);
+        setTotalPets(total);
+        setLoading(false);
+        setPageLoading(false);
+        return;
+      }
+
+      const speciesFiltered = filterSpecies === 'all'
+        ? allPets
+        : allPets.filter(p => p.species === filterSpecies);
+      const total = speciesFiltered.length;
+      const start = (page - 1) * itemsPerPage;
+      const paginated = speciesFiltered.slice(start, start + itemsPerPage);
+
+      setPageCache(prev => ({ ...prev, [cacheKey]: { pets: paginated, total, ts: Date.now() } }));
+      setPets(paginated);
       setTotalPets(total);
     } catch (err) {
       const { message } = handleAPIError(err);
@@ -432,7 +496,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
     } else {
       setCurrentPage(1);
     }
-  }, [filterStatus, filterSpecies]);
+  }, [filterStatus, filterSpecies]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     loadPage(currentPage);
@@ -515,13 +579,11 @@ const [dropdownUp, setDropdownUp] = useState(false);
 
   const filteredPets = pets.filter(pet => {
     const q = searchTerm.toLowerCase();
-    const matchesSearch =
+    return (
       (pet.name || '').toLowerCase().includes(q) ||
       (pet.registration_number || '').toLowerCase().includes(q) ||
-      getOwnerName(pet).toLowerCase().includes(q);
-    const matchesSpecies = filterSpecies === 'all' || (pet.species || '').toLowerCase() === filterSpecies;
-    const matchesStatus = filterStatus === 'all' || (filterStatus === 'active' ? !!pet.is_active : !pet.is_active);
-    return matchesSearch && matchesSpecies && matchesStatus;
+      getOwnerName(pet).toLowerCase().includes(q)
+    );
   });
 
 
@@ -705,7 +767,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
               <span className="pm-count">{totalPets}</span>
             </div>
             <div className="pm-seg" role="group" aria-label="Status">
-              {[['active', 'Active'], ['inactive', 'Inactive'], ['all', 'All']].map(([v, l]) => (
+              {[['active', 'Active'], ['archived', 'Archived'], ['inactive', 'Inactive'], ['trash', 'Trash'], ['all', 'All']].map(([v, l]) => (
                 <button key={v} type="button" className={filterStatus === v ? 'on' : ''} onClick={() => { setFilterStatus(v); setShowDropdown(null); }} aria-pressed={filterStatus === v}>{l}</button>
               ))}
             </div>
@@ -763,7 +825,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
               <div className="pm-empty">
                 <div className="ic"><i className="fas fa-paw" /></div>
                 <h6>No pets found</h6>
-                <p>{hasPetFilters || filterStatus !== 'active' ? 'Try changing or clearing the filters.' : 'No pets have been registered by owners yet.'}</p>
+                <p>{filterStatus === 'trash' ? 'No pets in trash.' : filterStatus === 'inactive' ? 'No pets with inactive owners found.' : hasPetFilters || filterStatus !== 'active' ? 'Try changing or clearing the filters.' : 'No pets have been registered by owners yet.'}</p>
               </div>
             ) : (
               <div className="table-responsive" style={{ overflow: 'visible' }}>
@@ -817,9 +879,20 @@ const [dropdownUp, setDropdownUp] = useState(false);
                             <div style={{ fontSize: '0.85rem' }}>{fmtPetDate(pet.registration_date || pet.created_at)}</div>
                           </td>
                           <td className="mobile-hide">
-                            <span className={`pm-pill ${pet.is_active ? 'on' : 'inactive'}`}>
-                              <i className="fas fa-circle" />{pet.is_active ? 'Active' : 'Inactive'}
-                            </span>
+                            {filterStatus === 'trash' ? (
+                              <span className="pm-pill off" title={pet.deleted_at ? `Deleted: ${fmtPetDate(pet.deleted_at)}` : ''}>
+                                <i className="fas fa-trash" />
+                                {pet._daysLeft > 0 ? `${pet._daysLeft}d left` : 'Deleting soon'}
+                              </span>
+                            ) : filterStatus === 'inactive' ? (
+                              <span className="pm-pill inactive" title={pet.owner_deactivated_at ? `Owner deactivated: ${fmtPetDate(pet.owner_deactivated_at)}` : ''}>
+                                <i className="fas fa-user-slash" />Inactive
+                              </span>
+                            ) : (
+                              <span className={`pm-pill ${pet.is_active ? 'on' : 'off'}`}>
+                                <i className={`fas ${pet.is_active ? 'fa-circle' : 'fa-archive'}`} />{pet.is_active ? 'Active' : 'Archived'}
+                              </span>
+                            )}
                           </td>
                           <td style={{ textAlign: 'right' }}>
                             <div style={{ position: 'relative', display: 'inline-block' }}>

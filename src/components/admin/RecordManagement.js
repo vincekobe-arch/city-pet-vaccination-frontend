@@ -873,7 +873,7 @@ const handleOpenModal = () => {
           return petRegNum === searchRegNum;
         });
         
-        if (matchingPet) {
+        if (matchingPet && matchingPet.is_active && !matchingPet.deleted_at) {
     // Check if pet is already sterilized for sterilization records
     if (formData.record_type === 'sterilization' && hasSterilizationRecord(matchingPet)) {
       setError(
@@ -924,6 +924,11 @@ if (speciesChanged) {
 // Clear any previous error
 setError('');
   } else {
+    if (matchingPet && matchingPet.deleted_at) {
+      setError('This pet is in trash and cannot have new records added.');
+    } else if (matchingPet && !matchingPet.is_active) {
+      setError('This pet is inactive and cannot have new records added.');
+    }
     setFormData(prev => ({
       ...prev,
       pet_id: '',
@@ -2026,7 +2031,20 @@ const getSelectedPet = () => {
             </div>
           ) : (
             formData.pet_registration_input.length >= 7 && (
-              <div className="rx-alert danger mt-2 mb-0"><i className="fas fa-times-circle" /><span>Pet registration number not found.</span></div>
+              <div className="rx-alert danger mt-2 mb-0">
+                <i className="fas fa-times-circle" />
+                <span>
+                  {(() => {
+                    const fullReg = 'PET-' + formData.pet_registration_input;
+                    const found = pets.find(p => (p.registration_number || '').trim().toUpperCase() === fullReg.trim().toUpperCase());
+                    return found && found.deleted_at
+                      ? 'This pet is in trash and cannot have new records added.'
+                      : found && !found.is_active
+                      ? 'This pet is inactive and cannot have new records added.'
+                      : 'Pet registration number not found.';
+                  })()}
+                </span>
+              </div>
             )
           )}
         </>
@@ -2083,10 +2101,13 @@ const getSelectedPet = () => {
       ) : (() => {
         const term = petSearchTerm.trim().toLowerCase();
         const matches = pets.filter(p =>
-          (p.name && p.name.toLowerCase().includes(term)) ||
-          (p.owner_name && p.owner_name.toLowerCase().includes(term)) ||
-          (p.breed && p.breed.toLowerCase().includes(term)) ||
-          (p.registration_number && p.registration_number.toLowerCase().includes(term))
+          p.is_active && !p.deleted_at &&
+          (
+            (p.name && p.name.toLowerCase().includes(term)) ||
+            (p.owner_name && p.owner_name.toLowerCase().includes(term)) ||
+            (p.breed && p.breed.toLowerCase().includes(term)) ||
+            (p.registration_number && p.registration_number.toLowerCase().includes(term))
+          )
         );
         if (matches.length === 0) {
           return (

@@ -767,7 +767,7 @@ setInventoryDewormerItems(
         (p.registration_number || '').trim().toUpperCase() === fullRegistrationNumber.trim().toUpperCase()
       );
 
-      if (matchingPet) {
+      if (matchingPet && matchingPet.is_active && !matchingPet.deleted_at) {
         if (formData.record_type === 'sterilization' && hasSterilizationRecord(matchingPet)) {
           setError(
             <div>
@@ -811,6 +811,11 @@ if (speciesChanged) {
 
 setError('');
       } else {
+        if (matchingPet && matchingPet.deleted_at) {
+          setError('This pet is in trash and cannot have new records added.');
+        } else if (matchingPet && !matchingPet.is_active) {
+          setError('This pet is inactive and cannot have new records added.');
+        }
         setFormData(prev => ({ ...prev, pet_id: '', weight: '', procedure_type: formData.record_type === 'sterilization' ? '' : prev.procedure_type }));
       }
     } else {
@@ -1717,10 +1722,13 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
               ) : (() => {
                 const term = clinicPetSearchTerm.trim().toLowerCase();
                 const matches = pets.filter(p =>
-                  (p.name && p.name.toLowerCase().includes(term)) ||
-                  (p.owner_name && p.owner_name.toLowerCase().includes(term)) ||
-                  (p.breed && p.breed.toLowerCase().includes(term)) ||
-                  (p.registration_number && p.registration_number.toLowerCase().includes(term))
+                  p.is_active && !p.deleted_at &&
+                  (
+                    (p.name && p.name.toLowerCase().includes(term)) ||
+                    (p.owner_name && p.owner_name.toLowerCase().includes(term)) ||
+                    (p.breed && p.breed.toLowerCase().includes(term)) ||
+                    (p.registration_number && p.registration_number.toLowerCase().includes(term))
+                  )
                 );
                 if (matches.length === 0) {
                   return (
@@ -1777,7 +1785,16 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
     </Alert>
   ) : formData.pet_registration_input.length >= 7 && (
     <Alert variant="danger" className="mt-2 mb-0 py-2">
-      <i className="fas fa-times-circle me-2"></i>Pet registration number not found.
+      <i className="fas fa-times-circle me-2"></i>
+      {(() => {
+        const fullReg = 'PET-' + formData.pet_registration_input;
+        const found = pets.find(p => (p.registration_number || '').trim().toUpperCase() === fullReg.trim().toUpperCase());
+        return found && found.deleted_at
+          ? 'This pet is in trash and cannot have new records added.'
+          : found && !found.is_active
+          ? 'This pet is inactive and cannot have new records added.'
+          : 'Pet registration number not found.';
+      })()}
     </Alert>
   )
 )}
