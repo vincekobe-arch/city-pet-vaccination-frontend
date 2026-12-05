@@ -1475,6 +1475,22 @@ const handleFormChange = (e) => {
     if (!formLat || !formLng) { setSubmitError('Please pin a location on the map before submitting.'); setSubmitLoading(false); return; }
     if (imageFiles.length === 0) { setSubmitError('Please attach at least one photo.'); setSubmitLoading(false); return; }
 
+    // ── Client-side duplicate pre-check ──────────────────────────────────────
+    const duplicateReport = reports.find(r =>
+      r.report_type === formData.report_type &&
+      String(r.barangay_id) === String(formData.barangay_id) &&
+      !['declined', 'resolved'].includes(r.status)
+    );
+    if (duplicateReport) {
+      setSubmitError(
+        `You already have an active ${getReportType(formData.report_type).label} report in this barangay ` +
+        `(${duplicateReport.report_number}). Please wait for it to be resolved or declined before submitting another.`
+      );
+      setSubmitLoading(false);
+      return;
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
     try {
       const fd = new FormData();
       fd.append('report_type',  formData.report_type);

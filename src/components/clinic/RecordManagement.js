@@ -959,42 +959,45 @@ setError('');
 
       if (isEdit) {
         let payload = {};
+        let deductPromise = Promise.resolve();
         if (type === 'vaccination') {
           payload = { clinic_item_id: resolvedVaccinationTypeId || null, clinic_batch_id: selectedVaccineBatch || null, vaccination_date: formData.vaccination_date, next_due_date: formData.vaccination_next_due_date || null, veterinarian_name: formData.veterinarian_name || null, weight: formData.weight ? parseFloat(formData.weight) : null, notes: formData.notes || null };
           if (selectedVaccineBatch) {
-            try { await inventoryAPI.deductClinicBatchStock(selectedVaccineBatch, { quantity: 1 }); }
-            catch (err) { console.error('Failed to deduct clinic vaccine batch on edit:', err); }
+            deductPromise = inventoryAPI.deductClinicBatchStock(selectedVaccineBatch, { quantity: 1 }).catch(err => console.error('Failed to deduct clinic vaccine batch on edit:', err));
           }
         } else if (type === 'deworming') {
           payload = { clinic_item_id: resolvedDewormingTypeId || null, batch_id: selectedDewormingBatch || null, deworming_date: formData.deworming_date, next_due_date: formData.deworming_next_due_date || null, dosage: formData.dosage || null, veterinarian_name: formData.veterinarian_name || null, weight: formData.weight ? parseFloat(formData.weight) : null, notes: formData.notes || null };
           if (selectedDewormingBatch) {
-            try { await inventoryAPI.deductClinicBatchStock(selectedDewormingBatch, { quantity: 1 }); }
-            catch (err) { console.error('Failed to deduct clinic dewormer batch on edit:', err); }
+            deductPromise = inventoryAPI.deductClinicBatchStock(selectedDewormingBatch, { quantity: 1 }).catch(err => console.error('Failed to deduct clinic dewormer batch on edit:', err));
           }
         } else if (type === 'sterilization') {
           payload = { sterilization_date: formData.sterilization_date, veterinarian_name: formData.veterinarian_name || null, weight: formData.weight ? parseFloat(formData.weight) : null };
         } else if (type === 'microchip') {
           payload = { implant_date: formData.implant_date, implant_site: formData.implant_site || null, microchip_brand: formData.microchip_brand || null, veterinarian_name: formData.veterinarian_name || null, weight: formData.weight ? parseFloat(formData.weight) : null, notes: formData.notes || null };
         }
-        await (type === 'microchip' ? microchipAPI.update(editingRecord.id, payload) : clinicAPI.updateRecord(editingRecord.id, type, payload));
+        await Promise.all([
+          type === 'microchip' ? microchipAPI.update(editingRecord.id, payload) : clinicAPI.updateRecord(editingRecord.id, type, payload),
+          deductPromise
+        ]);
         message = 'Record updated successfully!';
       } else if (type === 'vaccination') {
-        const response = await vaccinationAPI.create({
-          pet_id: parseInt(formData.pet_id),
-          vaccination_type_id: null,
-          clinic_item_id: resolvedVaccinationTypeId || null,
-          clinic_batch_id: selectedVaccineBatch || null,
-          vaccination_date: formData.vaccination_date,
-          next_due_date: formData.vaccination_next_due_date || null,
-          veterinarian_name: formData.veterinarian_name || null,
-          weight: formData.weight ? parseFloat(formData.weight) : null,
-          notes: formData.notes || null,
-          administered_by: user.id
-        });
-        if (selectedVaccineBatch) {
-          try { await inventoryAPI.deductClinicBatchStock(selectedVaccineBatch, { quantity: 1 }); }
-          catch (err) { console.error('Failed to deduct clinic vaccine batch:', err); }
-        }
+        const [response] = await Promise.all([
+          vaccinationAPI.create({
+            pet_id: parseInt(formData.pet_id),
+            vaccination_type_id: null,
+            clinic_item_id: resolvedVaccinationTypeId || null,
+            clinic_batch_id: selectedVaccineBatch || null,
+            vaccination_date: formData.vaccination_date,
+            next_due_date: formData.vaccination_next_due_date || null,
+            veterinarian_name: formData.veterinarian_name || null,
+            weight: formData.weight ? parseFloat(formData.weight) : null,
+            notes: formData.notes || null,
+            administered_by: user.id
+          }),
+          selectedVaccineBatch
+            ? inventoryAPI.deductClinicBatchStock(selectedVaccineBatch, { quantity: 1 }).catch(err => console.error('Failed to deduct clinic vaccine batch:', err))
+            : Promise.resolve()
+        ]);
         message = response.data.message || 'Vaccination record added successfully!';
       } else if (type === 'deworming') {
         const response = await dewormingAPI.create({
@@ -1022,22 +1025,23 @@ setError('');
         });
         message = response.data.message || 'Sterilization record added successfully!';
       } else if (type === 'microchip') {
-        const response = await microchipAPI.create({
-          pet_id: parseInt(formData.pet_id),
-          microchip_number: formData.microchip_number,
-          implant_date: formData.implant_date,
-          implant_site: formData.implant_site || null,
-          microchip_brand: formData.microchip_brand || null,
-          veterinarian_name: formData.veterinarian_name || null,
-          weight: formData.weight ? parseFloat(formData.weight) : null,
-          notes: formData.notes || null,
-          administered_by: user.id,
-          clinic_batch_id: selectedMicrochipBatch || null
-        });
-        if (selectedMicrochipBatch) {
-          try { await inventoryAPI.deductClinicBatchStock(selectedMicrochipBatch, { quantity: 1 }); }
-          catch (err) { console.error('Failed to deduct clinic microchip batch:', err); }
-        }
+        const [response] = await Promise.all([
+          microchipAPI.create({
+            pet_id: parseInt(formData.pet_id),
+            microchip_number: formData.microchip_number,
+            implant_date: formData.implant_date,
+            implant_site: formData.implant_site || null,
+            microchip_brand: formData.microchip_brand || null,
+            veterinarian_name: formData.veterinarian_name || null,
+            weight: formData.weight ? parseFloat(formData.weight) : null,
+            notes: formData.notes || null,
+            administered_by: user.id,
+            clinic_batch_id: selectedMicrochipBatch || null
+          }),
+          selectedMicrochipBatch
+            ? inventoryAPI.deductClinicBatchStock(selectedMicrochipBatch, { quantity: 1 }).catch(err => console.error('Failed to deduct clinic microchip batch:', err))
+            : Promise.resolve()
+        ]);
         message = response.data.message || 'Microchip record added successfully!';
       }
 
@@ -1598,7 +1602,7 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
           </div>
 
         {/* Add Record Modal */}
-        <Modal show={showModal} onHide={handleCloseModal} dialogClassName="rx-modal" className="rx-zoom-modal" scrollable>
+        <Modal show={showModal && !showConfirmRecordModal} onHide={handleCloseModal} dialogClassName="rx-modal" className="rx-zoom-modal" scrollable>
           {(() => {
             const [hIcon, hColor] = RECORD_TYPE_META[formData.record_type] || ['fa-notes-medical', '#e0a800'];
             return (
