@@ -853,16 +853,83 @@ const handleSaveBatch = async () => {
     setBatches(res.data.batches || []);
     loadInventory();
   } catch (err) {
-    const { message } = handleAPIError(err);
-    setError(message);
+    // Check if the backend returned an allocation conflict
+    if (err.response?.data?.error === 'batch_allocation_conflict') {
+      const d = err.response.data;
+      setConflictData({
+        batchId:        editingBatch.id,
+        editingBatch:   editingBatch,
+        affectedEvents: d.affected_events || [],
+        totalAllocated: d.total_allocated,
+        newQty:         d.new_qty,
+      });
+      setShowConflictModal(true);
+    } else {
+      const { message } = handleAPIError(err);
+      setError(message);
+    }
   } finally {
     setEditBatchSaving(false);
+  }
+};
+
+const handleEventAction = (ev, mode) => {
+  setEventActionTarget(ev);
+  setEventActionMode(mode);
+  setEventActionNewCapacity(mode === 'edit' ? String(ev.max_capacity || ev.current_registrations || 20) : '');
+  setShowEventActionModal(true);
+};
+
+const handleEventActionConfirm = async () => {
+  if (!eventActionTarget) return;
+  setEventActionLoading(true);
+  try {
+    const { schedule_id, schedule_type } = eventActionTarget;
+    if (eventActionMode === 'cancel') {
+      await fetch(`/api/schedules/update/${schedule_id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ schedule_type, status: 'cancelled' }),
+      });
+      showSuccess(`"${eventActionTarget.title}" has been cancelled.`);
+    } else {
+      const newCap = parseInt(eventActionNewCapacity);
+      if (isNaN(newCap) || newCap < 20) { setError('Minimum capacity is 20.'); setEventActionLoading(false); return; }
+      await fetch(`/api/schedules/update/${schedule_id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+        body: JSON.stringify({ schedule_type, max_capacity: newCap }),
+      });
+      showSuccess(`Capacity for "${eventActionTarget.title}" updated to ${newCap}.`);
+    }
+    // Remove the resolved event from the conflict list
+    setConflictData(prev => {
+      if (!prev) return null;
+      const remaining = prev.affectedEvents.filter(e => e.schedule_id !== eventActionTarget.schedule_id);
+      return { ...prev, affectedEvents: remaining };
+    });
+    setShowEventActionModal(false);
+    setEventActionTarget(null);
+  } catch (e) {
+    setError('Action failed. Please try again.');
+  } finally {
+    setEventActionLoading(false);
   }
 };
 
 const [showDeleteBatchModal, setShowDeleteBatchModal] = useState(false);
 const [batchToDelete, setBatchToDelete] = useState(null);
 const [deleteBatchLoading, setDeleteBatchLoading] = useState(false);
+
+// Allocation conflict modal
+const [showConflictModal, setShowConflictModal]   = useState(false);
+const [conflictData, setConflictData]             = useState(null);   // { batchId, editingBatch, affectedEvents, totalAllocated, newQty }
+// Event action sub-modal (Edit capacity / Cancel event)
+const [showEventActionModal, setShowEventActionModal] = useState(false);
+const [eventActionTarget, setEventActionTarget]       = useState(null); // one event from affectedEvents
+const [eventActionMode, setEventActionMode]           = useState(null); // 'edit' | 'cancel'
+const [eventActionNewCapacity, setEventActionNewCapacity] = useState('');
+const [eventActionLoading, setEventActionLoading]     = useState(false);
 
 const handleDeleteBatch = (batchId) => {
   const batch = batches.find(b => b.id === batchId);
@@ -882,9 +949,24 @@ const handleDeleteBatchConfirm = async () => {
     setBatchToDelete(null);
     loadInventory();
   } catch (err) {
-    setShowDeleteBatchModal(true);
-    const { message } = handleAPIError(err);
-    setError(message);
+    if (err.response?.data?.error === 'batch_allocation_conflict') {
+      const d = err.response.data;
+      // Store the batch so "Save batch now" can retry the delete after conflicts clear
+      setConflictData({
+        batchId:        batchToDelete.id,
+        editingBatch:   { ...batchToDelete, quantity: 0 }, // quantity 0 signals a delete
+        affectedEvents: d.affected_events || [],
+        totalAllocated: d.total_allocated,
+        newQty:         0,
+        is_delete:      true,
+      });
+      setBatchToDelete(null);
+      setShowConflictModal(true);
+    } else {
+      setShowDeleteBatchModal(true);
+      const { message } = handleAPIError(err);
+      setError(message);
+    }
   } finally {
     setDeleteBatchLoading(false);
     setDeletingBatchId(null);
@@ -1742,6 +1824,243 @@ const handleDeleteClick = (item) => {
           );
         })()}
       </Modal>
+
+      {/* ======================== BATCH ALLOCATION CONFLICT MODAL ======================== */}
+<Modal show={showConflictModal} onHide={() => !eventActionLoading && setShowConflictModal(false)} centered dialogClassName="rm-modal" className="iv-zoom-modal" scrollable>
+  {conflictData && (() => {
+    const fmt = (d) => d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+    const fmtClock = (t) => {
+      if (!t) return '';
+      const [h, m] = String(t).split(':').map(Number);
+      return `${((h + 11) % 12) + 1}:${String(m || 0).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+    };
+    const allResolved = conflictData.affectedEvents.length === 0;
+    return (
+      <>
+        <Modal.Header closeButton className="rm-head" style={{ '--c': '#dc3545' }}>
+          <div className="rm-head-main">
+            <div className="rm-head-ic" style={{ background: 'rgba(220,53,69,0.1)', color: '#dc3545' }}>
+              <i className="fas fa-exclamation-triangle" />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div className="rm-kicker" style={{ color: '#dc3545' }}>Allocation Conflict</div>
+              <Modal.Title as="h5" className="rm-title">Cannot reduce batch quantity</Modal.Title>
+              <div className="rm-head-sub">
+                {allResolved
+                  ? 'All conflicts resolved — you may now save the batch.'
+                  : conflictData.is_delete
+    ? `This batch has ${conflictData.totalAllocated} units allocated to upcoming events. Resolve them first before deleting.`
+    : `New qty (${conflictData.newQty}) is less than total allocated (${conflictData.totalAllocated}). Resolve the events below first.`}
+              </div>
+            </div>
+          </div>
+        </Modal.Header>
+        <Modal.Body className="rm-body">
+          {!allResolved && (
+            <div className="rm-alert danger" style={{ marginBottom: '1rem' }}>
+              <i className="fas fa-info-circle" />
+              <span>
+                {conflictData.is_delete
+  ? <>This batch has <strong>{conflictData.totalAllocated}</strong> units allocated to upcoming events. You must resolve all events below before this batch can be deleted.</>
+  : <>This batch has <strong>{conflictData.totalAllocated}</strong> units allocated to upcoming events. You cannot set the quantity to <strong>{conflictData.newQty}</strong>. Either edit the event capacity or cancel the event first.</>}
+              </span>
+            </div>
+          )}
+
+          {allResolved ? (
+            <div style={{ textAlign: 'center', padding: '1.5rem 0' }}>
+              <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'rgba(25,135,84,0.1)', color: '#198754', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', margin: '0 auto 0.75rem' }}>
+                <i className="fas fa-check-circle" />
+              </div>
+              <div style={{ fontWeight: 700, color: '#1f2328', marginBottom: '0.3rem' }}>All conflicts resolved</div>
+              <div style={{ color: '#6b7280', fontSize: '0.88rem' }}>Click "Save batch now" to apply the quantity change.</div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {conflictData.affectedEvents.map(ev => {
+                const typeColor = ev.schedule_type === 'vaccination' ? '#e0a800' : '#6c757d';
+                const typeIcon  = ev.schedule_type === 'vaccination' ? 'fa-syringe' : 'fa-microchip';
+                return (
+                  <div key={ev.schedule_id} style={{ border: '1px solid #eef0f3', borderRadius: 12, overflow: 'hidden' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.75rem 1rem', background: '#fafbfc', borderBottom: '1px solid #f3f4f6' }}>
+                      <div style={{ width: 36, height: 36, borderRadius: 10, background: `color-mix(in srgb, ${typeColor} 12%, #fff)`, color: typeColor, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <i className={`fas ${typeIcon}`} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, color: '#1f2328', fontSize: '0.92rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.title}</div>
+                        <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                          {fmt(ev.scheduled_date)} · {fmtClock(ev.start_time)} · {ev.venue}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontSize: '0.72rem', color: '#9ca3af' }}>Allocated from this batch</div>
+                        <div style={{ fontWeight: 800, color: '#dc3545', fontSize: '1rem' }}>{ev.allocated_qty} units</div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem', padding: '0.65rem 1rem', background: '#fff' }}>
+                      <button
+                        type="button"
+                        className="iv-btn info-outline sm"
+                        style={{ flex: 1, fontSize: '0.8rem' }}
+                        onClick={() => handleEventAction(ev, 'edit')}
+                      >
+                        <i className="fas fa-pen" />Edit event
+                      </button>
+                      <button
+                        type="button"
+                        className="iv-btn sm"
+                        style={{ flex: 1, fontSize: '0.8rem', background: '#fff5f5', color: '#dc3545', border: '1px solid rgba(220,53,69,0.3)' }}
+                        onClick={() => handleEventAction(ev, 'cancel')}
+                      >
+                        <i className="fas fa-ban" />Cancel event
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer className="rm-foot">
+          <button type="button" className="iv-btn ghost lg" onClick={() => { setShowConflictModal(false); setConflictData(null); }}>
+            Close
+          </button>
+          {allResolved && (
+  <button
+    type="button"
+    className={`iv-btn lg ${conflictData?.is_delete ? 'cm-confirm' : 'success'}`}
+    style={conflictData?.is_delete ? { '--c': '#dc3545' } : undefined}
+    onClick={async () => {
+      setEditBatchSaving(true);
+      try {
+        if (conflictData.is_delete) {
+          await inventoryAPI.deleteBatch(conflictData.batchId);
+          showSuccess('Batch deleted.');
+          setShowConflictModal(false);
+          setConflictData(null);
+          setEditingBatch(null);
+          const res = await inventoryAPI.getBatches(batchItem.id);
+          setBatches(res.data.batches || []);
+          loadInventory();
+        } else {
+          await inventoryAPI.updateBatch(conflictData.editingBatch.id, {
+            batch_no:        conflictData.editingBatch.batch_no.trim(),
+            quantity:        parseInt(conflictData.editingBatch.quantity),
+            expiration_date: conflictData.editingBatch.expiration_date || null,
+            notes:           conflictData.editingBatch.notes || null,
+          });
+          showSuccess('Batch updated.');
+          setShowConflictModal(false);
+          setConflictData(null);
+          setEditingBatch(null);
+          const res = await inventoryAPI.getBatches(batchItem.id);
+          setBatches(res.data.batches || []);
+          loadInventory();
+        }
+      } catch (e) {
+        const { message } = handleAPIError(e);
+        setError(message);
+      } finally {
+        setEditBatchSaving(false);
+      }
+    }}
+    disabled={editBatchSaving}
+  >
+    {editBatchSaving
+      ? <><i className="fas fa-circle-notch fa-spin" />{conflictData?.is_delete ? 'Deleting…' : 'Saving…'}</>
+      : conflictData?.is_delete
+        ? <><i className="fas fa-trash-alt" />Delete batch now</>
+        : <><i className="fas fa-save" />Save batch now</>}
+  </button>
+)}
+        </Modal.Footer>
+      </>
+    );
+  })()}
+</Modal>
+
+{/* ======================== EVENT ACTION SUB-MODAL (Edit / Cancel) ======================== */}
+<Modal show={showEventActionModal} onHide={() => !eventActionLoading && setShowEventActionModal(false)} centered dialogClassName="cm-modal wide" className="iv-zoom-modal" style={{ zIndex: 1070 }} backdropClassName="iv-backdrop-top">
+  {eventActionTarget && (() => {
+    const isCancel = eventActionMode === 'cancel';
+    const typeColor = eventActionTarget.schedule_type === 'vaccination' ? '#e0a800' : '#6c757d';
+    const typeIcon  = eventActionTarget.schedule_type === 'vaccination' ? 'fa-syringe' : 'fa-microchip';
+    return (
+      <>
+        <Modal.Body className="cm-body">
+          <div className="cm-icon" style={{ '--c': isCancel ? '#dc3545' : '#0d6efd' }}>
+            <i className={`fas ${isCancel ? 'fa-ban' : 'fa-pen'}`} />
+          </div>
+          <h5 className="cm-title">{isCancel ? 'Cancel this event?' : 'Edit event capacity'}</h5>
+          <p className="cm-text">
+            {isCancel
+              ? 'This will cancel the event and free up the batch allocation. This cannot be undone.'
+              : 'Set a new capacity for this event. The minimum is 20.'}
+          </p>
+
+          <div className="cm-item" style={{ marginBottom: '0.75rem' }}>
+            <div className="cm-item-av" style={{ background: `color-mix(in srgb, ${typeColor} 12%, #fff)`, color: typeColor }}>
+              <i className={`fas ${typeIcon}`} />
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="cm-item-name">{eventActionTarget.title}</div>
+              <div className="cm-item-meta">
+                {new Date(eventActionTarget.scheduled_date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })} · {eventActionTarget.venue}
+              </div>
+              <div className="cm-item-meta" style={{ color: '#dc3545', fontWeight: 600, marginTop: 2 }}>
+                {eventActionTarget.allocated_qty} units from this batch · {eventActionTarget.current_registrations} already registered
+              </div>
+            </div>
+          </div>
+
+          {!isCancel && (
+            <div style={{ marginTop: '0.75rem', textAlign: 'left' }}>
+              <label style={{ fontSize: '0.84rem', fontWeight: 600, color: '#374151', display: 'block', marginBottom: '0.4rem' }}>
+                New max capacity <span style={{ color: '#dc3545' }}>*</span>
+              </label>
+              <input
+                type="number"
+                min={Math.max(20, eventActionTarget.current_registrations || 0)}
+                value={eventActionNewCapacity}
+                onChange={e => setEventActionNewCapacity(e.target.value)}
+                placeholder="Min 20"
+                style={{ width: '100%', height: 42, border: '1.5px solid #e5e7eb', borderRadius: 10, padding: '0 0.8rem', fontSize: '0.92rem', outline: 'none' }}
+                onFocus={e => { e.target.style.borderColor = '#ffc107'; e.target.style.boxShadow = '0 0 0 3px rgba(255,193,7,0.18)'; }}
+                onBlur={e => { e.target.style.borderColor = '#e5e7eb'; e.target.style.boxShadow = 'none'; }}
+              />
+              <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: '0.3rem' }}>
+                Cannot be less than current registrations ({eventActionTarget.current_registrations || 0}).
+              </div>
+            </div>
+          )}
+
+          {isCancel && (
+            <div className="cm-note" style={{ '--c': '#dc3545' }}>
+              <i className="fas fa-info-circle" />
+              <span>Registered attendees will not be automatically notified here. Notify them separately if needed.</span>
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer className="cm-foot">
+          <button type="button" className="iv-btn ghost" onClick={() => setShowEventActionModal(false)} disabled={eventActionLoading}>Back</button>
+          <button
+            type="button"
+            className="iv-btn cm-confirm"
+            style={{ '--c': isCancel ? '#dc3545' : '#0d6efd' }}
+            onClick={handleEventActionConfirm}
+            disabled={eventActionLoading || (!isCancel && (parseInt(eventActionNewCapacity) < 20 || parseInt(eventActionNewCapacity) < (eventActionTarget.current_registrations || 0)))}
+          >
+            {eventActionLoading
+              ? <><i className="fas fa-circle-notch fa-spin" />{isCancel ? 'Cancelling…' : 'Saving…'}</>
+              : isCancel
+                ? <><i className="fas fa-ban" />Yes, cancel event</>
+                : <><i className="fas fa-save" />Save capacity</>}
+          </button>
+        </Modal.Footer>
+      </>
+    );
+  })()}
+</Modal>
     </>
   );
 }
