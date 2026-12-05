@@ -885,33 +885,75 @@ const handleEventActionConfirm = async () => {
   setEventActionLoading(true);
   try {
     const { schedule_id, schedule_type } = eventActionTarget;
+
     if (eventActionMode === 'cancel') {
-      await fetch(`/api/schedules/update/${schedule_id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
-        body: JSON.stringify({ schedule_type, status: 'cancelled' }),
+      await scheduleAPI.update(schedule_id, {
+        schedule_type,
+        status: 'cancelled',
       });
       showSuccess(`"${eventActionTarget.title}" has been cancelled.`);
     } else {
       const newCap = parseInt(eventActionNewCapacity);
-      if (isNaN(newCap) || newCap < 20) { setError('Minimum capacity is 20.'); setEventActionLoading(false); return; }
-      await fetch(`/api/schedules/update/${schedule_id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
-        body: JSON.stringify({ schedule_type, max_capacity: newCap }),
-      });
+      if (isNaN(newCap) || newCap < 20) {
+        setError('Minimum capacity is 20.');
+        setEventActionLoading(false);
+        return;
+      }
+      if (newCap < (eventActionTarget.current_registrations || 0)) {
+        setError(`Capacity cannot be less than current registrations (${eventActionTarget.current_registrations}).`);
+        setEventActionLoading(false);
+        return;
+      }
+
+      // For vaccination, update vaccine_shot_limits; for microchip, update max_capacity
+      const payload = { schedule_type };
+      if (schedule_type === 'vaccination') {
+        // Fetch the current vaccine_shot_limits and scale them proportionally
+        // or just update max_capacity — vaccination uses sum of shot limits as capacity
+        // We update each vaccine's shot limit proportionally to match the new total
+        try {
+          const evRes = await scheduleAPI.getById(schedule_id);
+          const ev = evRes.data.schedule;
+          const currentLimits = typeof ev.vaccine_shot_limits === 'string'
+            ? JSON.parse(ev.vaccine_shot_limits)
+            : (ev.vaccine_shot_limits || {});
+          const currentTotal = Object.values(currentLimits).reduce((s, v) => s + parseInt(v || 0), 0);
+
+          if (currentTotal > 0) {
+            // Scale each vaccine's shot limit proportionally
+            const ratio = newCap / currentTotal;
+            const newLimits = {};
+            Object.entries(currentLimits).forEach(([k, v]) => {
+              newLimits[k] = Math.max(1, Math.round(parseInt(v) * ratio));
+            });
+            payload.vaccine_shot_limits = newLimits;
+          } else {
+            payload.max_capacity = newCap;
+          }
+        } catch (e) {
+          payload.max_capacity = newCap;
+        }
+      } else {
+        payload.max_capacity = newCap;
+      }
+
+      await scheduleAPI.update(schedule_id, payload);
       showSuccess(`Capacity for "${eventActionTarget.title}" updated to ${newCap}.`);
     }
+
     // Remove the resolved event from the conflict list
     setConflictData(prev => {
       if (!prev) return null;
-      const remaining = prev.affectedEvents.filter(e => e.schedule_id !== eventActionTarget.schedule_id);
+      const remaining = prev.affectedEvents.filter(
+        e => e.schedule_id !== eventActionTarget.schedule_id
+      );
       return { ...prev, affectedEvents: remaining };
     });
     setShowEventActionModal(false);
     setEventActionTarget(null);
   } catch (e) {
-    setError('Action failed. Please try again.');
+    const { message } = handleAPIError(e);
+    setError(message || 'Action failed. Please try again.');
   } finally {
     setEventActionLoading(false);
   }
