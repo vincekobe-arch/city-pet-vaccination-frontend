@@ -11,14 +11,23 @@ const ROLE_LABELS = {
 };
 
 const TYPE_OPTIONS = [
-  { value: 'vaccination', label: 'Vaccination' },
-  { value: 'deworming', label: 'Deworming' },
-  { value: 'sterilization', label: 'Sterilization' },
-  { value: 'microchip', label: 'Microchip' },
-  { value: 'seminar', label: 'Seminar' },
-  { value: 'other', label: 'Other Events' },
+  { value: 'vaccination',    label: 'Vaccination' },
+  { value: 'deworming',      label: 'Deworming' },
+  { value: 'sterilization',  label: 'Sterilization' },
+  { value: 'microchip',      label: 'Microchip' },
+  { value: 'seminar',        label: 'Seminar' },
+  { value: 'other',          label: 'Other Events' },
   { value: 'pet_registered', label: 'Pet Registered' },
-  { value: 'pet_updated', label: 'Pet Updated' },
+  { value: 'pet_updated',    label: 'Pet Updated' },
+  { value: 'report_submitted', label: 'Reports' },
+  { value: 'login',            label: 'Login' },
+  { value: 'account_locked',   label: 'Account Locked' },
+  { value: 'account_created',  label: 'Account Created' },
+  { value: 'account_updated',  label: 'Account Updated' },
+  { value: 'account_deactivated', label: 'Account Deactivated' },
+  { value: 'account_restored',    label: 'Account Restored' },
+  { value: 'password_reset',      label: 'Password Reset' },
+  { value: 'password_changed',    label: 'Password Changed' },
 ];
 
 const TYPE_META = {
@@ -125,7 +134,7 @@ const ActivityLogs = () => {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [categoryCounts, setCategoryCounts] = useState({ record: 0, event: 0, community: 0, system: 0 });
+  const [categoryCounts, setCategoryCounts] = useState({ record: 0, event: 0, community: 0, system: 0, report: 0 });
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -481,9 +490,9 @@ const ActivityLogs = () => {
             ))}
           </div>
           <div className="al-seg" role="group" aria-label="Category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['report', 'Reports'], ['system', 'System']].map(([v, l]) => (
-              <button key={v || 'all'} type="button" className={filters.category === v ? 'on' : ''} onClick={() => setFilter('category', v)} aria-pressed={filters.category === v}>{l}</button>
-            ))}
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['community', 'Community'], ['report', 'Reports'], ['system', 'System']].map(([v, l]) => (
+  <button key={v || 'all'} type="button" className={filters.category === v ? 'on' : ''} onClick={() => setFilter('category', v)} aria-pressed={filters.category === v}>{l}</button>
+))}
           </div>
         </div>
         <div className="al-row">
@@ -703,9 +712,9 @@ const ActivityLogs = () => {
 
           <p className="al-msec mt-3"><i className="fas fa-layer-group" />Category</p>
           <div className="al-seg" role="group" aria-label="Export category">
-            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['report', 'Reports'], ['system', 'System']].map(([v, l]) => (
-              <button key={v || 'all'} type="button" className={exportCategory === v ? 'on' : ''} onClick={() => setExportCategory(v)} aria-pressed={exportCategory === v}>{l}</button>
-            ))}
+            {[['', 'All'], ['record', 'Records'], ['event', 'Events'], ['community', 'Community'], ['report', 'Reports'], ['system', 'System']].map(([v, l]) => (
+  <button key={v || 'all'} type="button" className={exportCategory === v ? 'on' : ''} onClick={() => setExportCategory(v)} aria-pressed={exportCategory === v}>{l}</button>
+))}
           </div>
 
           <p className="al-msec mt-3"><i className="fas fa-users" />Users <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>({exportUsers.length} of {people.length} selected)</span></p>
