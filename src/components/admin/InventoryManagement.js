@@ -1499,7 +1499,7 @@ const handleDeleteClick = (item) => {
                   {!['microchip', 'equipment'].includes(restockItem.item_type) && (
                     <Col xs={12}>
                       <Form.Label className="rm-label">Expiration date <span className="rm-req">*</span></Form.Label>
-                      <Form.Control className="rm-input" type="date" value={restockExpDate} onChange={e => setRestockExpDate(e.target.value)} disabled={restockLoading} />
+                      <Form.Control className="rm-input" type="date" value={restockExpDate} min={new Date().toISOString().split('T')[0]} onChange={e => setRestockExpDate(e.target.value)} disabled={restockLoading} />
                     </Col>
                   )}
                 </Row>
@@ -1603,7 +1603,8 @@ const handleDeleteClick = (item) => {
                             <td data-label="Expires">
                               {isEditing ? (
                                 <Form.Control size="sm" className="rm-input sm" type="date" value={editingBatch.expiration_date || ''}
-                                  onChange={e => setEditingBatch(b => ({ ...b, expiration_date: e.target.value }))} />
+                                  onChange={e => setEditingBatch(b => ({ 
+                                    ...b, expiration_date: e.target.value }))} />
                               ) : batch.expiration_date ? (
                                 isExpired
                                   ? <span className="iv-pill" style={{ color: '#dc3545', background: 'rgba(220,53,69,0.1)' }}><i className="fas fa-exclamation-triangle" />{fmt(batch.expiration_date)}</span>

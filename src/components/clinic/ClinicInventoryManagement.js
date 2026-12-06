@@ -1264,7 +1264,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
                   {!['microchip', 'equipment'].includes(restockItem.item_type) && (
                     <Col xs={12}>
                       <Form.Label className="rm-label">Expiration date</Form.Label>
-                      <Form.Control className="rm-input" type="date" value={restockExpDate} onChange={e => setRestockExpDate(e.target.value)} disabled={restockLoading} />
+                      <Form.Control className="rm-input" type="date" value={restockExpDate} min={new Date().toISOString().split('T')[0]} onChange={e => setRestockExpDate(e.target.value)} disabled={restockLoading} />
                     </Col>
                   )}
                 </Row>
@@ -1369,6 +1369,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
                             <td data-label="Expires">
                               {isEditing ? (
                                 <Form.Control size="sm" className="rm-input sm" type="date" value={editingBatch.expiration_date || ''}
+                                  min={new Date().toISOString().split('T')[0]}
                                   onChange={e => setEditingBatch(b => ({ ...b, expiration_date: e.target.value }))} />
                               ) : batch.expiration_date ? (
                                 isExpired
