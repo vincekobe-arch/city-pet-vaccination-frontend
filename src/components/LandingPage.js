@@ -568,8 +568,8 @@ const LandingPage = () => {
           .lp-cta-btns .lp-btn { width:100%; }
           .lp-footer { padding:2.5rem 0 1.5rem; text-align:center; }
           .lp-footer-desc { max-width:100%; margin:0 auto; }
-          .lp-footer-contacts { align-items:center; }
-          .lp-contact-item { font-size:0.9rem; }
+          .lp-footer-contacts { align-items:flex-start; text-align:left; }
+          .lp-contact-item { font-size:0.9rem; align-items:flex-start; }
           .lp-footer-bottom { justify-content:center; text-align:center; }
         }
 
