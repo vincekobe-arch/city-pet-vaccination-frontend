@@ -802,7 +802,7 @@ const getMaxBatchQty = (type) => MAX_BATCH_QTY[type] || 1000;
         unit: addForm.unit || 'pcs',
         notes: addForm.notes,
       });
-      showSuccess(`"${addForm.item_name}" added to inventory.`);
+      showSuccess(`"${addForm.item_name}" added to stock.`);
       setAddForm({ item_type: 'vaccination', item_name: '', species: 'dog', minimum_stock: '10', unit: 'doses', notes: '' });
       loadInventory();
     } catch (err) {
@@ -1037,7 +1037,7 @@ const handleDeleteClick = (item) => {
     setShowDeleteModal(false);
     try {
       await inventoryAPI.delete(itemToDelete.id);
-      showSuccess(`"${itemToDelete.item_name}" removed from inventory.`);
+      showSuccess(`"${itemToDelete.item_name}" removed from stock.`);
       setItemToDelete(null);
       loadInventory();
     } catch (err) {
@@ -1083,7 +1083,7 @@ const handleDeleteClick = (item) => {
 
         {/* Header */}
         <div className="mb-4 iv-anim">
-          <h2 className="iv-title inv-title">Inventory Management</h2>
+          <h2 className="iv-title inv-title">Stock Management</h2>
           <p className="iv-sub">Track vaccination, sterilization and microchip supplies and their batches.</p>
         </div>
 
@@ -1372,7 +1372,7 @@ const handleDeleteClick = (item) => {
           <div className="rm-head-main">
             <div className="rm-head-ic"><i className="fas fa-box-open" /></div>
             <div style={{ minWidth: 0 }}>
-              <div className="rm-kicker">Inventory</div>
+              <div className="rm-kicker">Stock</div>
               <Modal.Title as="h5" className="rm-title">Add new item</Modal.Title>
               <div className="rm-head-sub">Add stock to it later as batches.</div>
             </div>
@@ -1855,7 +1855,7 @@ const handleDeleteClick = (item) => {
               <Modal.Body className="cm-body">
                 <div className="cm-icon" style={{ '--c': '#dc3545' }}><i className="fas fa-trash-alt" /></div>
                 <h5 className="cm-title">Delete this item?</h5>
-                <p className="cm-text">The item and all of its batches will be removed from your inventory.</p>
+                <p className="cm-text">The item and all of its batches will be removed from your stock.</p>
                 <div className="cm-item">
                   <div className="cm-item-av" style={{ background: cfg.bg, color: cfg.color }}><i className={`fas ${cfg.icon}`} /></div>
                   <div style={{ minWidth: 0 }}>

@@ -176,9 +176,9 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
     if (!hasLoadedRef.current) setLoading(true);
     const res = await clinicInventoryAPI.getAll();
     if (res.success) setInventory(res.inventory || []);
-    else setError(res.message || 'Failed to load inventory.');
+    else setError(res.message || 'Failed to load stock.');
   } catch (e) {
-    setError('Failed to load inventory.');
+    setError('Failed to load stock.');
   } finally {
     hasLoadedRef.current = true;
     setLoading(false);
@@ -388,7 +388,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
         notes:         submitted.notes || null,
       });
       if (res.success) {
-        showSuccess(`"${submitted.item_name}" added to inventory.`);
+        showSuccess(`"${submitted.item_name}" added to stock.`);
         setAddForm({ item_type: 'vaccination', item_name: '', species: 'all', minimum_stock: '10', unit: 'doses', notes: '' });
         loadInventory();
       } else {
@@ -867,7 +867,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
 
         {/* Header */}
         <div className="mb-4 iv-anim">
-          <h2 className="iv-title cinv-title">Clinic Inventory</h2>
+          <h2 className="iv-title cinv-title">Stock Management</h2>
           <p className="iv-sub cinv-subtitle">Manage vaccines, dewormers, medicines and equipment, and their batches.</p>
         </div>
 
@@ -1136,7 +1136,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
           <div className="rm-head-main">
             <div className="rm-head-ic"><i className="fas fa-box-open" /></div>
             <div style={{ minWidth: 0 }}>
-              <div className="rm-kicker">Inventory</div>
+              <div className="rm-kicker">Stock</div>
               <Modal.Title as="h5" className="rm-title">Add new item</Modal.Title>
               <div className="rm-head-sub">Add stock to it later as batches.</div>
             </div>
@@ -1537,7 +1537,7 @@ const [addForm, setAddForm] = useState({ item_type: 'vaccination', item_name: ''
               <Modal.Body className="cm-body">
                 <div className="cm-icon" style={{ '--c': '#dc3545' }}><i className="fas fa-trash-alt" /></div>
                 <h5 className="cm-title">Delete this item?</h5>
-                <p className="cm-text">The item and all of its batches will be removed from your inventory.</p>
+                <p className="cm-text">The item and all of its batches will be removed from your stock.</p>
                 <div className="cm-item">
                   <div className="cm-item-av" style={{ background: cfg.bg, color: cfg.color }}><i className={`fas ${cfg.icon}`} /></div>
                   <div style={{ minWidth: 0 }}>
