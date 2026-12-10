@@ -534,7 +534,7 @@ const streamRef = useRef(null);
           { label: 'Walk-in Logs', icon: 'fa-door-open', to: '/admin/walk-in-logs' },
           { label: 'Events', icon: 'fa-calendar-alt', to: '/admin/schedules' },
           { label: 'Reports', icon: 'fa-flag', to: '/admin/reports', badge: pendingReportCount },
-          { label: 'Inventory', icon: 'fa-boxes', to: '/admin/inventory', badge: expiredBatchCount },
+          { label: 'Stocks', icon: 'fa-boxes', to: '/admin/inventory', badge: expiredBatchCount },
           { label: 'Map Status', icon: 'fa-map-marked-alt', to: '/admin/map-status' },
           { label: 'Clinics', icon: 'fa-hospital', to: '/admin/clinics' },
         ];
@@ -552,7 +552,7 @@ const streamRef = useRef(null);
     { label: 'Records', icon: 'fa-clipboard-list', to: '/clinic/records' },
     { label: 'Walk-in Logs', icon: 'fa-door-open', to: '/clinic/walk-in-logs' },
     { label: 'Reports', icon: 'fa-flag', to: '/clinic/reports' },
-    { label: 'Inventory', icon: 'fa-boxes', to: '/clinic/inventory', badge: expiredBatchCount },
+    { label: 'Stocks', icon: 'fa-boxes', to: '/clinic/inventory', badge: expiredBatchCount },
   ];
       default:
         return [];

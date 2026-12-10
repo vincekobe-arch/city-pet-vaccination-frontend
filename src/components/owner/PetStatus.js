@@ -11,7 +11,7 @@ const WaveDots = ({ color = '#000000' }) => (
 );
 
 // Small centered confirmation modal used for archive / unarchive / restore / remove / delete
-const ConfirmModal = ({ show, onHide, color, icon, title, text, pet, note, confirmLabel, confirmIcon, onConfirm, loading }) => (
+const ConfirmModal = ({ show, onHide, color, icon, title, text, pet, note, confirmLabel, confirmIcon, onConfirm, loading, children, confirmDisabled }) => (
   <Modal show={show} onHide={() => !loading && onHide()} centered dialogClassName="cm-modal" className="pt-modal">
     <Modal.Body className="cm-body">
       <div className="cm-icon" style={{ '--c': color }}><i className={`fas ${icon}`} /></div>
@@ -34,10 +34,11 @@ const ConfirmModal = ({ show, onHide, color, icon, title, text, pet, note, confi
           <span>{note}</span>
         </div>
       )}
+      {children}
     </Modal.Body>
     <Modal.Footer className="cm-foot">
       <button type="button" className="pt-btn ghost" onClick={onHide} disabled={loading}>Cancel</button>
-      <button type="button" className="pt-btn cm-confirm" style={{ '--c': color }} onClick={onConfirm} disabled={loading}>
+      <button type="button" className="pt-btn cm-confirm" style={{ '--c': color }} onClick={onConfirm} disabled={loading || confirmDisabled}>
         {loading ? <WaveDots color="#fff" /> : <><i className={`fas ${confirmIcon}`} />{confirmLabel}</>}
       </button>
     </Modal.Footer>
@@ -101,6 +102,8 @@ const [archiveLoading, setArchiveLoading] = useState(false);
 const [archivePage, setArchivePage] = useState(1);
 const [showArchiveModal, setShowArchiveModal] = useState(false);
 const [showUnarchiveModal, setShowUnarchiveModal] = useState(false);
+const [archiveReason, setArchiveReason] = useState('');
+const [archiveReasonError, setArchiveReasonError] = useState('');
 const [archiveActionLoading, setArchiveActionLoading] = useState(false);
 const [petVetCards, setPetVetCards] = useState([]);
 const [qrDataURL, setQrDataURL] = useState('');
@@ -194,14 +197,20 @@ const cropAnimRef = useRef(null);
 
   const handleArchivePet = (pet) => {
     setSelectedPet(pet);
+    setArchiveReason('');
+    setArchiveReasonError('');
     setShowArchiveModal(true);
   };
 
   const confirmArchivePet = async () => {
+    if (!archiveReason.trim()) {
+      setArchiveReasonError('Please select or enter a reason for archiving this pet.');
+      return;
+    }
     setArchiveActionLoading(true);
     setShowArchiveModal(false);
     try {
-      await petAPI.archive(selectedPet.id);
+      await petAPI.archive(selectedPet.id, { reason: archiveReason.trim() });
       await loadPets();
       await loadArchived();
       setUpdateSuccess(`${selectedPet.name} has been archived.`);
@@ -1664,7 +1673,33 @@ const handleRegisterPet = async (e) => {
         note="All records are kept. You can unarchive this pet anytime."
         confirmLabel="Archive pet" confirmIcon="fa-archive"
         onConfirm={confirmArchivePet} loading={archiveActionLoading}
-      />
+        confirmDisabled={!archiveReason.trim()}
+      >
+        <div className="mt-3 text-start">
+          <label htmlFor="archive-reason" style={{ fontSize: '0.84rem', fontWeight: 600, color: '#374151', display: 'block', marginBottom: '0.35rem' }}>
+            Reason for archiving <span style={{ color: '#dc3545' }}>*</span>
+          </label>
+          <Form.Select
+            id="archive-reason"
+            value={archiveReason}
+            onChange={(e) => { setArchiveReason(e.target.value); setArchiveReasonError(''); }}
+            disabled={archiveActionLoading}
+            style={{ borderRadius: '10px', border: '1.5px solid #e5e7eb', padding: '0.6rem 0.8rem', fontSize: '0.88rem' }}
+          >
+            <option value="">Select a reason...</option>
+            <option value="Pet passed away">Pet passed away</option>
+            <option value="Pet given to a new owner">Pet given to a new owner</option>
+            <option value="Pet went missing">Pet went missing</option>
+            <option value="Registered by mistake">Registered by mistake</option>
+            <option value="Other">Other</option>
+          </Form.Select>
+          {archiveReasonError && (
+            <div style={{ color: '#dc3545', fontSize: '0.78rem', marginTop: '0.35rem' }}>
+              <i className="fas fa-exclamation-circle me-1" />{archiveReasonError}
+            </div>
+          )}
+        </div>
+      </ConfirmModal>
 
       {/* ===== UNARCHIVE MODAL ===== */}
       <ConfirmModal

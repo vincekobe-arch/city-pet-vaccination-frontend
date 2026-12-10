@@ -357,6 +357,7 @@ const [statsLoading, setStatsLoading] = useState(true);
   .pv-section-title > i { color: #e0a800; font-size: 0.8rem; }
   .pv-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
   .pv-info { display: flex; gap: 0.65rem; align-items: flex-start; padding: 0.7rem 0.8rem; border: 1px solid var(--pm-line); border-radius: 12px; background: var(--pm-hover); }
+  .pv-info.wide { grid-column: 1 / -1; }
   .pv-info-ic { width: 30px; height: 30px; border-radius: 9px; background: var(--pm-panel); border: 1px solid var(--pm-line); color: var(--pm-faint); display: flex; align-items: center; justify-content: center; font-size: 0.78rem; flex-shrink: 0; }
   .pv-info-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pm-faint); }
   .pv-info-value { font-size: 0.9rem; font-weight: 600; color: var(--pm-text); word-break: break-word; }
@@ -890,7 +891,8 @@ const loadPage = async (page, force = false) => {
             },
             { icon: 'fa-calendar-plus', label: 'Registered', value: fmtLong(p.registration_date || p.created_at) || '—' },
             { icon: 'fa-user', label: 'Owner', value: getOwnerName(p) },
-          ];
+            p.archive_reason && { icon: 'fa-archive', label: 'Archive reason', value: p.archive_reason, wide: true },
+          ].filter(Boolean);
           return (
             <>
               <Modal.Header closeButton className="pv-head">
@@ -911,7 +913,7 @@ const loadPage = async (page, force = false) => {
                     <div className="pv-section-title"><i className="fas fa-info-circle" />Pet information</div>
                     <div className="pv-info-grid">
                       {info.map(it => (
-                        <div key={it.label} className="pv-info">
+                        <div key={it.label} className={`pv-info${it.wide ? ' wide' : ''}`}>
                           <div className="pv-info-ic"><i className={`fas ${it.icon}`} /></div>
                           <div style={{ minWidth: 0 }}>
                             <div className="pv-info-label">{it.label}</div>

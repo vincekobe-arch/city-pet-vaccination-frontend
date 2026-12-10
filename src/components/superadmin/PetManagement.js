@@ -978,8 +978,9 @@ const [dropdownUp, setDropdownUp] = useState(false);
               extra: p.sterilized ? [fmtLong(p.sterilization_date), p.sterilized_by && `by ${p.sterilized_by}`].filter(Boolean).join(' · ') || null : null,
             },
             { icon: 'fa-calendar-plus', label: 'Registered', value: fmtLong(p.registration_date || p.created_at) || '—' },
-            { icon: 'fa-user', label: 'Owner', value: getOwnerName(p), wide: true },
-          ];
+            { icon: 'fa-user', label: 'Owner', value: getOwnerName(p) },
+            p.archive_reason && { icon: 'fa-archive', label: 'Archive reason', value: p.archive_reason, wide: true },
+          ].filter(Boolean);
           return (
             <>
               <Modal.Header closeButton className="pv-head">

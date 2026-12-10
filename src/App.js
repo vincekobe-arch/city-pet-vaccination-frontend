@@ -194,7 +194,8 @@ function MainContent({ user, handleLogin, darkMode }) {
         <Route path="/admin/vet-cards" element={guard(user, 'barangay_official', <VetCardManagement />)} />
         <Route path="/admin/reports" element={guard(user, 'barangay_official', <ReportManagement />)} />
         <Route path="/admin/map-status" element={guard(user, 'barangay_official', <MapStatus />)} />
-        <Route path="/admin/inventory" element={guard(user, 'barangay_official', <InventoryManagement />)} />
+        <Route path="/admin/stocks" element={guard(user, 'barangay_official', <InventoryManagement />)} />
+<Route path="/admin/inventory" element={<Navigate to="/admin/stocks" replace />} />
         <Route path="/admin/clinics" element={guard(user, 'barangay_official', <ClinicManagement />)} />
         <Route path="/admin/walk-in-logs" element={guard(user, 'barangay_official', <WalkInLogs />)} />
 
@@ -210,7 +211,8 @@ function MainContent({ user, handleLogin, darkMode }) {
         <Route path="/clinic/dashboard" element={guard(user, 'private_clinic', <ClinicDashboard />)} />
         <Route path="/clinic/records" element={guard(user, 'private_clinic', <ClinicRecordManagement />)} />
         <Route path="/clinic/reports" element={guard(user, 'private_clinic', <ClinicReports />)} />
-        <Route path="/clinic/inventory" element={guard(user, 'private_clinic', <ClinicInventoryManagement />)} />
+        <Route path="/clinic/stocks" element={guard(user, 'private_clinic', <ClinicInventoryManagement />)} />
+<Route path="/clinic/inventory" element={<Navigate to="/clinic/stocks" replace />} />
         <Route path="/clinic/walk-in-logs" element={guard(user, 'private_clinic', <WalkInLogs />)} />
 
         {/* Vet Card View (opens in a new tab from Vet Cards / My Pets) */}

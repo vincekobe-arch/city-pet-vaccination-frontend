@@ -107,7 +107,7 @@ export const petAPI = {
   archived: () => api.get('/pets/archived'),
   inactive: () => api.get('/pets/inactive'),
   getPublic: (code) => api.get(`/pets/public/${code}`),
-  archive: (id) => api.post(`/pets/archive/${id}`),
+  archive: (id, data) => api.post(`/pets/archive/${id}`, data),
   unarchive: (id) => api.post(`/pets/unarchive/${id}`),
 };
 
