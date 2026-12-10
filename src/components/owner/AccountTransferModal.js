@@ -1,44 +1,40 @@
 import React, { useState } from 'react';
-import { Modal, Form } from 'react-bootstrap';
+import { Modal } from 'react-bootstrap';
 import api from '../../services/api';
 
+const btn = { flex: 'none', width: '100%', height: 50, fontSize: '1rem' };
+
 export default function AccountTransferModal({ info, onClose }) {
-  const [step, setStep] = useState('ask'); // ask, code, done
-  const [code, setCode] = useState('');
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const post = async (url, body, next) => {
+  const transfer = async () => {
     setBusy(true); setError('');
-    try { await api.post(url, body); setStep(next); }
-    catch (e) { setError(e.response?.data?.error || 'Something went wrong.'); }
+    try { await api.post('/owners/transfer/confirm'); setDone(true); }
+    catch (e) { setError(e.response?.data?.error || 'Transfer failed.'); }
     finally { setBusy(false); }
   };
-  const send = (to) => post('/owners/transfer/send-code', { to }, 'code');
 
   return (
     <Modal show centered backdrop="static" keyboard={false} dialogClassName="va-small" style={{ zIndex: 100001 }}>
       <Modal.Body className="va-small-body">
-        <h5 className="va-small-title">
-          {step === 'done' ? 'Transfer complete' : 'You already have an account'}
-        </h5>
+        <h5 className="va-small-title">{done ? 'Transfer complete' : 'You already have an account'}</h5>
         <p className="va-small-text">
-          {step === 'ask' && `Move your pets, reports and registrations from ${info.email} to this account? The old account will be deactivated.`}
-          {step === 'code' && 'Enter the 6-digit code we sent to your old account.'}
-          {step === 'done' && 'Your data is now in this account. You can finish verification.'}
+          {done
+            ? 'Your data is now in this account. You can finish verification.'
+            : `Move your pets, reports and registrations from ${info.email || 'your old account'} to this account? The old account will be deactivated.`}
         </p>
-        {step === 'code' && (
-          <Form.Control className="text-center" inputMode="numeric" maxLength={6} value={code}
-            onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />
-        )}
-        {error && <div className="va-alert danger mt-2">{error}</div>}
+        {error && <div className="va-alert danger">{error}</div>}
       </Modal.Body>
       <Modal.Footer className="va-foot flex-column">
-        {step === 'ask' && <button className="va-btn primary w-100" disabled={busy} onClick={() => send('primary')}>Transfer (send code)</button>}
-        {step === 'ask' && info.backup && <button className="va-btn ghost w-100" disabled={busy} onClick={() => send('backup')}>Send to {info.backup}</button>}
-        {step === 'code' && <button className="va-btn primary w-100" disabled={busy || code.length !== 6} onClick={() => post('/owners/transfer/confirm', { code }, 'done')}>Confirm transfer</button>}
-        <button className="va-btn ghost w-100" disabled={busy} onClick={onClose}>
-          {step === 'done' ? 'Continue' : 'No, keep both accounts'}
+        {!done && (
+          <button type="button" className="va-btn primary" style={btn} disabled={busy} onClick={transfer}>
+            {busy ? 'Transferring…' : 'Yes, transfer my data'}
+          </button>
+        )}
+        <button type="button" className="va-btn ghost" style={btn} disabled={busy} onClick={onClose}>
+          {done ? 'Continue' : 'No, keep both accounts'}
         </button>
       </Modal.Footer>
     </Modal>
