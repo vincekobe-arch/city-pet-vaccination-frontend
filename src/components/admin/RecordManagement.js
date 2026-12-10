@@ -523,7 +523,7 @@ const loadData = async (bustCache = false) => {
       dewormingAPI.getAll('?with_inactive=1'),
       sterilizationAPI.getAll(trashParam),
       microchipAPI.getAll(trashParam),
-      petAPI.getAll()
+      petAPI.getAllUnpaginated()
     ]);
     const result = {
       vaccinations: vaccinationsRes.data.vaccination_records || [],
@@ -734,6 +734,7 @@ const handleOpenModal = () => {
           _inventory_vaccine_id: resolvedInvId,
           vaccination_date: record.vaccination_date?.split('T')[0] || '',
           vaccination_next_due_date: record.next_due_date?.split('T')[0] || '',
+          dosage: record.dosage || '',
           veterinarian_name: record.veterinarian_name || '',
           weight: record.weight || '',
           notes: record.notes || ''
@@ -1018,6 +1019,7 @@ setError('');
               vaccination_type_id: editInvItem?.item_type_id || null,
               inventory_id: editInvItem?.id || null,
               batch_id: selectedVaccineBatch ? parseInt(selectedVaccineBatch) : null,
+              dosage: formData.dosage || null,
               vaccination_date: formData.vaccination_date,
               next_due_date: formData.vaccination_next_due_date || null,
               veterinarian_name: formData.veterinarian_name || null,
@@ -1144,6 +1146,7 @@ setError('');
             vaccination_type_id: selectedInvItem?.item_type_id || null,
             inventory_id: selectedInvItem?.id || null,
             batch_id: selectedVaccineBatch || null,
+            dosage: formData.dosage || null,
             vaccination_date: formData.vaccination_date,
             next_due_date: formData.vaccination_next_due_date || null,
             veterinarian_name: formData.veterinarian_name || null,
@@ -1521,7 +1524,7 @@ const getSelectedPet = () => {
       const inactiveLabel = filterStatus === 'inactive' ? getInactiveLabel(record) : null;
 
       let detail = null;
-      if (type === 'vaccination') detail = record.vaccine_name;
+      if (type === 'vaccination') detail = `${record.vaccine_name || ''}${record.dosage ? ` · ${record.dosage}` : ''}`;
       else if (type === 'deworming') detail = `${record.deworming_name || ''}${record.dosage ? ` · ${record.dosage}` : ''}`;
       else if (type === 'sterilization') detail = record.procedure_type;
       else if (type === 'microchip') detail = <span className="rm-mono">{record.microchip_number}</span>;
@@ -2245,6 +2248,10 @@ const getSelectedPet = () => {
                         </Col>
                       </Row>
 
+                      <Form.Group className="mb-3">
+                        <Form.Label>Dosage</Form.Label>
+                        <Form.Control type="text" name="dosage" value={formData.dosage} onChange={handleChange} maxLength={20} placeholder="e.g., 1 ml" />
+                      </Form.Group>
                       {/* Batch Selection for Vaccination */}
                       {formData.vaccination_type_id && (
   <Row>
@@ -2817,7 +2824,7 @@ const getSelectedPet = () => {
             const info = [
               r.recordType === 'vaccination' && { icon: 'fa-syringe', label: 'Vaccine', value: r.vaccine_name, wide: true },
               r.recordType === 'deworming' && { icon: 'fa-pills', label: 'Dewormer', value: r.deworming_name },
-              r.recordType === 'deworming' && r.dosage && { icon: 'fa-prescription-bottle', label: 'Dosage', value: r.dosage },
+              r.recordType === 'vaccination' && r.dosage && { icon: 'fa-prescription-bottle', label: 'Dosage', value: r.dosage },
               r.recordType === 'sterilization' && { icon: 'fa-cut', label: 'Procedure', value: <span className="text-capitalize">{r.procedure_type}</span> },
               r.recordType === 'sterilization' && r.clinic_name && { icon: 'fa-clinic-medical', label: 'Clinic', value: r.clinic_name },
               r.recordType === 'microchip' && { icon: 'fa-microchip', label: 'Microchip no.', value: <span className="rm-mono" style={{ color: '#4361ee' }}>{r.microchip_number}</span>, wide: true },
@@ -3108,6 +3115,7 @@ const getSelectedPet = () => {
               { icon: 'fa-syringe', label: 'Vaccine', value: (() => { const f = inventoryItems.find(i => String(i.id) === String(formData.vaccination_type_id)); return f ? f.item_name : '—'; })() },
               { icon: 'fa-calendar', label: 'Vaccination date', value: formData.vaccination_date || '—' },
               { icon: 'fa-calendar-check', label: 'Next due date', value: formData.vaccination_next_due_date || 'Not set' },
+              { icon: 'fa-prescription-bottle', label: 'Dosage', value: formData.dosage || 'Not specified' },
             ] : []),
             ...(formData.record_type === 'deworming' ? [
               { icon: 'fa-pills', label: 'Deworming type', value: (() => { const f = dewormingTypes.find(d => String(d.id) === String(formData.deworming_type_id)); return f ? f.name : '—'; })() },

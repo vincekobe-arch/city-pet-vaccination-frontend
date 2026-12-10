@@ -615,6 +615,7 @@ setInventoryDewormerItems(
         _inventory_vaccine_id: clinicItemId ? String(clinicItemId) : '',
         vaccination_date: record.vaccination_date?.split('T')[0] || '',
         vaccination_next_due_date: record.next_due_date?.split('T')[0] || '',
+        dosage: record.dosage || '',
         veterinarian_name: record.veterinarian_name || '',
         weight: record.weight || '',
         notes: record.notes || ''
@@ -966,7 +967,7 @@ setError('');
         let payload = {};
         let deductPromise = Promise.resolve();
         if (type === 'vaccination') {
-          payload = { clinic_item_id: resolvedVaccinationTypeId || null, clinic_batch_id: selectedVaccineBatch || null, vaccination_date: formData.vaccination_date, next_due_date: formData.vaccination_next_due_date || null, veterinarian_name: formData.veterinarian_name || null, weight: formData.weight ? parseFloat(formData.weight) : null, notes: formData.notes || null };
+          payload = { dosage: formData.dosage || null, clinic_item_id: resolvedVaccinationTypeId || null, clinic_batch_id: selectedVaccineBatch || null, vaccination_date: formData.vaccination_date, next_due_date: formData.vaccination_next_due_date || null, veterinarian_name: formData.veterinarian_name || null, weight: formData.weight ? parseFloat(formData.weight) : null, notes: formData.notes || null };
           if (selectedVaccineBatch) {
             deductPromise = inventoryAPI.deductClinicBatchStock(selectedVaccineBatch, { quantity: 1 }).catch(err => console.error('Failed to deduct clinic vaccine batch on edit:', err));
           }
@@ -990,6 +991,7 @@ setError('');
           vaccinationAPI.create({
             pet_id: parseInt(formData.pet_id),
             vaccination_type_id: null,
+            dosage: formData.dosage || null,
             clinic_item_id: resolvedVaccinationTypeId || null,
             clinic_batch_id: selectedVaccineBatch || null,
             vaccination_date: formData.vaccination_date,
@@ -1302,7 +1304,7 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
       const inactiveLabel = filterStatus === 'inactive' ? getInactiveLabel(record) : null;
 
       let detail = null;
-      if (type === 'vaccination') detail = record.vaccine_name;
+      if (type === 'vaccination') detail = `${record.vaccine_name || ''}${record.dosage ? ` · ${record.dosage}` : ''}`;
       else if (type === 'deworming') detail = `${record.deworming_name || ''}${record.dosage ? ` · ${record.dosage}` : ''}`;
       else if (type === 'sterilization') detail = record.procedure_type;
       else if (type === 'microchip') detail = <span className="rm-mono">{record.microchip_number}</span>;
@@ -1589,7 +1591,7 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
             {currentRecords.length > itemsPerPage && (
               <div className="rm-foot mobile-pagination">
                 <span className="rm-muted page-info" style={{ fontSize: '0.84rem' }}>
-                  Showing <strong style={{ color: '#1f2328' }}>{startIdx + 1}–{Math.min(endIdx, currentRecords.length)}</strong> of {currentRecords.length}
+                  Showing <strong style={{ color: '#1f2328' }}>{startIdx + 1}–{Math.min(startIdx + itemsPerPage, currentRecords.length)}</strong> of {currentRecords.length}
                 </span>
                 <div className="d-flex align-items-center gap-1">
                   <button type="button" className="rm-page nav page-btn" onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1} aria-label="Previous page">
@@ -1821,6 +1823,10 @@ const getRecordTypeLabel = (type) => ({ vaccination: 'Vaccination', deworming: '
 </Form.Group>
                         </Col>
                       </Row>
+                      <Form.Group className="mb-3">
+                        <Form.Label>Dosage</Form.Label>
+                        <Form.Control type="text" name="dosage" value={formData.dosage} onChange={handleChange} maxLength={20} placeholder="e.g., 1 ml" />
+                      </Form.Group>
                       {/* Batch selection for vaccination */}
                       {formData.vaccination_type_id && (
                         <Row>
@@ -2194,7 +2200,7 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
             const info = [
               r.recordType === 'vaccination' && { icon: 'fa-syringe', label: 'Vaccine', value: r.vaccine_name, wide: true },
               r.recordType === 'deworming' && { icon: 'fa-pills', label: 'Dewormer', value: r.deworming_name },
-              r.recordType === 'deworming' && r.dosage && { icon: 'fa-prescription-bottle', label: 'Dosage', value: r.dosage },
+              (r.recordType === 'vaccination' || r.recordType === 'deworming') && r.dosage && { icon: 'fa-prescription-bottle', label: 'Dosage', value: r.dosage },
               r.recordType === 'sterilization' && { icon: 'fa-cut', label: 'Procedure', value: <span className="text-capitalize">{r.procedure_type}</span> },
               r.recordType === 'microchip' && { icon: 'fa-microchip', label: 'Microchip no.', value: <span className="rm-mono" style={{ color: '#4361ee' }}>{r.microchip_number}</span>, wide: true },
               r.recordType === 'microchip' && { icon: 'fa-tag', label: 'Brand', value: r.microchip_brand || none },
@@ -2503,6 +2509,7 @@ style={{ borderRadius: '8px', padding: '0.75rem', border: '2px solid #dee2e6', f
             })() },
           { icon: 'fa-calendar', label: 'Vaccination Date', value: formData.vaccination_date || '—' },
           { icon: 'fa-calendar-check', label: 'Next Due Date', value: formData.vaccination_next_due_date || 'Not set' },
+          { icon: 'fa-prescription-bottle', label: 'Dosage', value: formData.dosage || 'Not specified' },
         ] : []),
 
         ...(formData.record_type === 'deworming' ? [

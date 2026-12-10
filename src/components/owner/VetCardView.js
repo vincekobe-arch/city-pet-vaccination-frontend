@@ -346,8 +346,9 @@ const VetCardView = () => {
                     <thead>
                       <tr>
                         <th style={{ width: '14%' }}>Date</th>
-                        <th style={{ width: '26%' }}>Vaccine</th>
+                        <th style={{ width: '22%' }}>Vaccine</th>
                         <th style={{ width: '10%' }}>Weight</th>
+                        <th style={{ width: '10%' }}>Dosage</th>
                         <th style={{ width: '18%' }}>Next due</th>
                         <th style={{ width: '16%' }}>Veterinarian</th>
                         <th style={{ width: '16%' }}>Notes</th>
@@ -362,6 +363,7 @@ const VetCardView = () => {
                             {v.vaccine_description && <div className="vc-muted">{v.vaccine_description}</div>}
                           </td>
                           <td>{v.weight ? `${v.weight} kg` : <span className="vc-muted">—</span>}</td>
+                          <td>{v.dosage || <span className="vc-muted">—</span>}</td>
                           <td><DueCell value={v.next_due_date} /></td>
                           <td>{v.veterinarian_name || <span className="vc-muted">Not specified</span>}</td>
                           <td className="vc-muted">{v.notes || '—'}</td>
