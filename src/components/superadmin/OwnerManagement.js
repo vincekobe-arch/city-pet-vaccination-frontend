@@ -88,7 +88,7 @@ const IdLightbox = ({ src, label, onClose }) => {
 
 const SuperAdminOwnerManagement = () => {
   const [owners, setOwners] = useState([]);
-  const [pets, setPets] = useState([]);
+    const [stats, setStats] = useState({ owners: 0, pets: 0 });
   const [loading, setLoading] = useState(true);
   const [pageLoading, setPageLoading] = useState(false);
   const [totalOwners, setTotalOwners] = useState(0);
@@ -463,8 +463,9 @@ const [dropdownUp, setDropdownUp] = useState(false);
 
   const CACHE_TTL = 60_000;
 
-  const loadPage = async (page, force = false, silent = false) => {
-    const cacheKey = `${page}`;
+    const loadPage = async (page, force = false, silent = false) => {
+    const search = searchTerm.trim();
+    const cacheKey = `${page}-${search}`;
     const cached = pageCache[cacheKey];
     if (!force && cached && Date.now() - cached.ts < CACHE_TTL) {
       setOwners(cached.owners);
@@ -474,17 +475,14 @@ const [dropdownUp, setDropdownUp] = useState(false);
 
     if (!silent) page === 1 ? setLoading(true) : setPageLoading(true);
     try {
-      const [ownersRes, petsRes] = await Promise.all([
-        ownerAPI.getAll(page, itemsPerPage),
-        petAPI.getAllUnpaginated()
-      ]);
-      const newOwners = ownersRes.data.owners || [];
-      const total     = ownersRes.data.total  ?? newOwners.length;
+      const res = await api.get('/owners', { params: { page, limit: itemsPerPage, search } });
+      const newOwners = res.data.owners || [];
+      const total     = res.data.total ?? newOwners.length;
 
       setPageCache({ [cacheKey]: { owners: newOwners, total, ts: Date.now() } });
       setOwners(newOwners);
-      setPets(petsRes.data.pets || []);
       setTotalOwners(total);
+      if (res.data.stats) setStats(res.data.stats);
     } catch (err) {
       const { message } = handleAPIError(err);
       setError(message);
@@ -494,35 +492,31 @@ const [dropdownUp, setDropdownUp] = useState(false);
     }
   };
 
-
   useEffect(() => {
     loadPage(currentPage);
   }, [currentPage]);
 
   useEffect(() => {
-    setPageCache({});
-    if (currentPage === 1) {
-      loadPage(1, true);
-    } else {
-      setCurrentPage(1);
-    }
-  }, [filterVerif, filterActive]);
+    const timer = setTimeout(() => {
+      setPageCache({});
+      if (currentPage === 1) loadPage(1, true);
+      else setCurrentPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [filterVerif, filterActive, searchTerm]);
 
-  const handleViewOwner = async (owner) => {
+    const handleViewOwner = async (owner) => {
     setSelectedOwner(owner);
+    setOwnerPets([]);
     setViewLoading(true);
     setShowViewModal(true);
     setShowDropdown(null);
-    setModalCurrentPage(1); // Reset to first page
-    
+    setModalCurrentPage(1);
+
     try {
-      const userPets = owner.pet_owner_id 
-        ? pets.filter(pet => parseInt(pet.owner_id) === parseInt(owner.pet_owner_id))
-        : [];
-      
-      setOwnerPets(userPets);
-    } catch (err) {
-      console.error('Error filtering pets:', err);
+      const res = await petAPI.getByOwner(owner.user_id);
+      setOwnerPets(res.data.pets || []);
+    } catch {
       setOwnerPets([]);
     } finally {
       setViewLoading(false);
@@ -553,8 +547,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
       await ownerAPI_verify(verifOwner.user_id, status);
       setVerifSuccess(`Community status updated to: ${VERIF_CONFIG[status]?.label}`);
       await loadPage(currentPage, true, true);   // silent: no skeleton, no jump
-      const petsRes = await petAPI.getAllUnpaginated();
-      setPets(petsRes.data.pets || []);
+
       // Sync verifOwner with the fresh data so images reflect immediately
       try {
         const singleRes = await ownerAPI.getByUserId(verifOwner.user_id);
@@ -572,13 +565,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
     }
   };
 
-  const getOwnerPetCount = (owner) => {
-    if (owner.total_pets !== undefined) {
-      return parseInt(owner.total_pets);
-    }
-    if (!owner.pet_owner_id) return 0;
-    return pets.filter(pet => parseInt(pet.owner_id) === parseInt(owner.pet_owner_id)).length;
-  };
+    const getOwnerPetCount = (owner) => parseInt(owner.total_pets ?? 0);
 
   const calculateAge = (birthDate) => {
     if (!birthDate || birthDate === '0000-00-00') return 'N/A';
@@ -604,23 +591,11 @@ const [dropdownUp, setDropdownUp] = useState(false);
     }
   };
 
-  const filteredOwners = owners.filter(owner => {
-    const searchLower = searchTerm.toLowerCase();
-    const fullName = `${owner.first_name || ''} ${owner.last_name || ''}`.toLowerCase();
-    const poFullName = `${owner.po_first_name || ''} ${owner.po_last_name || ''}`.toLowerCase();
-    const matchesSearch =
-      fullName.includes(searchLower) ||
-      poFullName.includes(searchLower) ||
-      (owner.email || '').toLowerCase().includes(searchLower) ||
-      (owner.phone || '').includes(searchTerm) ||
-      (owner.po_phone || '').includes(searchTerm) ||
-      (owner.username || '').toLowerCase().includes(searchLower);
+    const filteredOwners = owners.filter(owner => {
     const matchesVerif  = filterVerif  === 'all' || owner.verification_status === filterVerif;
     const matchesActive = filterActive === 'all' || String(owner.is_active) === filterActive;
-    return matchesSearch && matchesVerif && matchesActive;
+    return matchesVerif && matchesActive;
   });
-
-  const activeOwners = owners.filter(o => o.is_active);
   const cmPagerNumbers = (() => {
     const pages = [];
     let start = Math.max(1, currentPage - 1);
@@ -643,7 +618,8 @@ const [dropdownUp, setDropdownUp] = useState(false);
     return { label: `Signed in ${diffMo}mo ago`, color: '#dc3545' };
   };
 
-  const totalPets = pets.length;
+    const activeCount = Number(stats.owners);
+  const totalPets = Number(stats.pets);
 
   return (
     <>
@@ -668,7 +644,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
         {[
           {
             label: 'Active Communities',
-            count: activeOwners.length,
+            count: activeCount,
             img: '/users.png',
             accent: '#0dcaf0',
             accentAlpha: 'rgba(13,202,240,0.12)',
@@ -688,7 +664,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
           },
           {
             label: 'Average',
-            count: activeOwners.length > 0 ? (totalPets / activeOwners.length).toFixed(1) : 0,
+            count: activeCount > 0 ? (totalPets / activeCount).toFixed(1) : 0,
             img: '/average.png',
             accent: '#198754',
             accentAlpha: 'rgba(25,135,84,0.12)',
@@ -810,7 +786,7 @@ const [dropdownUp, setDropdownUp] = useState(false);
             <i className="fas fa-search" />
             <input
               className="cm-input"
-              placeholder="Search by name, email, phone, or username..."
+              placeholder="Search by owner, email, phone, pet name, or pet reg. no..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               aria-label="Search communities"
