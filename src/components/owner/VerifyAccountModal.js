@@ -3,6 +3,7 @@ import { Modal, Form, Row, Col, Spinner } from 'react-bootstrap';
 import { getMunicipalitiesByProvince, getBarangaysByMunicipality, getAllProvinces, getAllRegions } from '@aivangogh/ph-address';
 import api from '../../services/api';
 import { getUser } from '../../utils/auth';
+import AccountTransferModal from './AccountTransferModal';
 
 const ownerAPI = {
   getByUserId: (userId) => api.get(`/owners/user/${userId}`),
@@ -359,6 +360,8 @@ const VerifyAccountModal = ({ show, onHide, ownerProfile, profileForm: initialPr
 
   // Exit confirmation state
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+    const [transfer, setTransfer] = useState(null);
 
   // Load provinces on mount
   useEffect(() => {
@@ -725,7 +728,7 @@ const VerifyAccountModal = ({ show, onHide, ownerProfile, profileForm: initialPr
       }));
 
       setOcrDone(true);
-      if (result.duplicate?.found) setDuplicateError(result.duplicate.message);
+      if (result.duplicate?.found) setTransfer(result.duplicate);
 
       if (!ex.is_muntinlupa) {
         setNameMismatchWarning('Your ID address does not appear to be from Muntinlupa City. You will be marked as Semi Verified instead of Fully Verified.');
@@ -959,14 +962,18 @@ if (birthCheck > minAgeCheck) { setVerifyError('You must be at least 18 years ol
               </div>
 
               <Form.Group className="mb-3">
-                <Form.Label style={ls}>ID type</Form.Label>
-                <div className={`va-readonly${idForm.valid_id_type ? ' ok' : ''}`}>
-                  {idForm.valid_id_type
-                    ? <><i className="fas fa-check-circle" />{idForm.valid_id_type}</>
-                    : <><i className="fas fa-magic" />Detected automatically after you upload both sides</>}
-                </div>
-                {idForm.valid_id_type === 'Other' && (
-                  <div className="va-hint warn"><i className="fas fa-exclamation-triangle" />We couldn't confidently match a known ID type, so it will be checked manually.</div>
+                <Form.Label style={ls}>
+                  Accepted ID types
+                  {ocrDone && <span style={{ marginLeft:'0.5rem', fontSize:'0.72rem', color:'#198754' }}><i className="fas fa-lock me-1" />Detected from your ID</span>}
+                </Form.Label>
+                <Form.Select value={idForm.valid_id_type} style={es}
+                  disabled={ocrDone || ocrLoading || verifySubmitting}
+                  onChange={e => setIdForm(prev => ({ ...prev, valid_id_type: e.target.value }))}>
+                  <option value="">See the list of accepted IDs</option>
+                  {VALID_ID_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                </Form.Select>
+                {ocrDone && idForm.valid_id_type === 'Other' && (
+                  <div className="va-hint warn"><i className="fas fa-exclamation-triangle" />We couldn't match a known ID type.</div>
                 )}
               </Form.Group>
 
@@ -1254,6 +1261,8 @@ style={{ ...es, colorScheme:'light', border: (profileFieldErrors.birthdate || pr
           </Modal.Footer>
         )}
       </Modal>
+
+      {transfer && <AccountTransferModal info={transfer} onClose={() => setTransfer(null)} />}
 
       {/* ── Exit Confirmation Modal ── */}
       <Modal show={showExitConfirm} onHide={() => setShowExitConfirm(false)} centered dialogClassName="va-small" className="va-zoom-modal" style={{ zIndex: 100000 }}>
