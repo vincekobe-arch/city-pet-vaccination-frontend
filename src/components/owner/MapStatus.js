@@ -349,16 +349,15 @@ export default function OwnerMapStatus() {
 
     const filtered = reports.filter(r => (filterStatus === 'all' || r.status === filterStatus) && r.latitude && r.longitude);
 
-    // Positive cases first, so a suspected case inside a danger zone does not draw a second circle
+    // Every suspected and positive case gets its own 1 km zone, even inside another zone.
+    // Positive cases go first, so cases on the same spot share one red zone.
     const sorted = [...filtered].sort((a, b) => (b.status === 'positive_rabies') - (a.status === 'positive_rabies'));
     const circleOwners = [];
     sorted.forEach(report => {
       const lat = parseFloat(report.latitude), lng = parseFloat(report.longitude);
       if (isNaN(lat) || isNaN(lng)) return;
-      const covered = circleOwners.some(o =>
-        (o.status === 'positive_rabies' || report.status === 'suspected_rabies') && getDistMeters(lat, lng, o.lat, o.lng) <= 1000
-      );
-      if (!covered) circleOwners.push({ lat, lng, status: report.status });
+      const sameSpot = circleOwners.some(o => getDistMeters(lat, lng, o.lat, o.lng) <= 10);
+      if (!sameSpot) circleOwners.push({ lat, lng, status: report.status });
     });
 
     (showHeat ? [] : circleOwners).forEach(owner => {
@@ -368,7 +367,7 @@ export default function OwnerMapStatus() {
       const circle = new google.maps.Circle({
         map, center, radius: reduced ? 1000 : 0,
         strokeColor: color, strokeOpacity: 0.85, strokeWeight: 2,
-        fillColor: color, fillOpacity: isPos ? 0.12 : 0.1, clickable: false,
+        fillColor: color, fillOpacity: isPos ? 0.05 : 0.04, clickable: false,
       });
       circlesRef.current.push(circle);
 
