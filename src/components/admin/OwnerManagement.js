@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Card, Modal } from 'react-bootstrap';
 
-import api, { ownerAPI, handleAPIError } from '../../services/api';
+import api, { ownerAPI, petAPI, handleAPIError } from '../../services/api';
 
 // Raw base64 or data URL -> usable <img> src
 const toImgSrc = (src) => {
@@ -457,19 +457,19 @@ const AdminOwnerManagement = () => {
     loadPage(currentPage);
   }, [currentPage]);
 
-  useEffect(() => {
-    setPageCache({});
-    if (currentPage === 1) {
-      loadPage(1, true);
-    } else {
-      setCurrentPage(1);
-    }
-  }, [filterVerif, filterActive]);
+    useEffect(() => {
+    const timer = setTimeout(() => {
+      setPageCache({});
+      if (currentPage === 1) loadPage(1, true);
+      else setCurrentPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [filterVerif, filterActive, searchTerm]);
 
   const CACHE_TTL = 60_000;
 
 const loadPage = async (page, force = false, silent = false) => {
-  const cacheKey = `${page}`;
+    const cacheKey = `${page}-${searchTerm.trim()}`;
   const cached = pageCache[cacheKey];
   if (!force && cached && Date.now() - cached.ts < CACHE_TTL) {
     setOwners(cached.owners);
@@ -479,7 +479,7 @@ const loadPage = async (page, force = false, silent = false) => {
 
   if (!silent) page === 1 ? setLoading(true) : setPageLoading(true);
   try {
-    const res = await ownerAPI.getAll(page, itemsPerPage);
+    const res = await api.get('/owners', { params: { page, limit: itemsPerPage, search: searchTerm.trim() } });
     const newOwners = res.data.owners || [];
     const total     = res.data.total ?? newOwners.length;
     setPageCache({ [cacheKey]: { owners: newOwners, total, ts: Date.now() } });
@@ -529,8 +529,8 @@ const loadPage = async (page, force = false, silent = false) => {
   setModalCurrentPage(1);
 
   try {
-    const res = await ownerAPI.getByUserId(owner.user_id);
-    setOwnerPets(res.data.owner?.pets || []);
+    const res = await petAPI.getByOwner(owner.user_id);
+    setOwnerPets(res.data.pets || []);
   } catch {
     setOwnerPets([]);
   } finally {
@@ -606,20 +606,10 @@ const loadPage = async (page, force = false, silent = false) => {
   };
 
 
-  const filteredOwners = owners.filter(owner => {
-    const searchLower = searchTerm.toLowerCase();
-    const fullName = `${owner.first_name || ''} ${owner.last_name || ''}`.toLowerCase();
-    const poFullName = `${owner.po_first_name || ''} ${owner.po_last_name || ''}`.toLowerCase();
-    const matchesSearch =
-      fullName.includes(searchLower) ||
-      poFullName.includes(searchLower) ||
-      (owner.email || '').toLowerCase().includes(searchLower) ||
-      (owner.phone || '').includes(searchTerm) ||
-      (owner.po_phone || '').includes(searchTerm) ||
-      (owner.username || '').toLowerCase().includes(searchLower);
+    const filteredOwners = owners.filter(owner => {
     const matchesVerif  = filterVerif  === 'all' || owner.verification_status === filterVerif;
     const matchesActive = filterActive === 'all' || String(owner.is_active) === filterActive;
-    return matchesSearch && matchesVerif && matchesActive;
+    return matchesVerif && matchesActive;
   });
 
   const cmPagerNumbers = (() => {
@@ -818,7 +808,7 @@ const loadPage = async (page, force = false, silent = false) => {
             <i className="fas fa-search" />
             <input
               className="cm-input"
-              placeholder="Search by name, email, phone, or username..."
+              placeholder="Search by owner, email, phone, pet name, or pet reg. no..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               aria-label="Search communities"
