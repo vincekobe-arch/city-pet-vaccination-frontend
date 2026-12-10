@@ -721,7 +721,7 @@ export default function MapStatus() {
       const circle = new google.maps.Circle({
         map, center, radius: reduced ? 1000 : 0,
         strokeColor: color, strokeOpacity: 0.85, strokeWeight: 2,
-        fillColor: color, fillOpacity: isPos ? 0.07 : 0.05, clickable: false,
+        fillColor: color, fillOpacity: isPos ? 0.05 : 0.04, clickable: false,
       });
       circlesRef.current.push(circle);
 
