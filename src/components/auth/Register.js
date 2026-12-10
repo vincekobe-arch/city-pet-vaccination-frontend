@@ -16,10 +16,7 @@ const loadDraft = () => {
 
 const Register = () => {
   const navigate = useNavigate();
-  const [step, setStep] = useState(() => {
-    const d = loadDraft();
-    return d?.step === 2 ? 2 : 1;
-  });
+  const [step, setStep] = useState(1);
 
   const [formData, setFormData] = useState(() => {
     const d = loadDraft();
@@ -40,11 +37,10 @@ const Register = () => {
     };
   });
 
-  const [verificationCode, setVerificationCode]   = useState(() => {
-    const d = loadDraft();
-    return d?.step === 2 ? (d?.verificationCode || '') : '';
-  });
-  const [showExitConfirm, setShowExitConfirm]     = useState(false);
+  const [verificationCode, setVerificationCode]   = useState('');
+    const [showExitConfirm, setShowExitConfirm]     = useState(false);
+  const [agreed, setAgreed]                       = useState(false);
+  const [showTerms, setShowTerms]                 = useState(false);
   const [loading, setLoading]                     = useState(false);
   const [error, setError]                         = useState('');
   const [success, setSuccess]                     = useState('');
@@ -210,6 +206,11 @@ const scrollToField = (name) => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+
+    // Names: no "--" and at most 2 hyphens (the extra character is not accepted)
+    if (['first_name', 'middle_name', 'last_name'].includes(name) &&
+        (value.includes('--') || (value.match(/-/g) || []).length > 2)) return;
+
     setFormData(prev => ({ ...prev, [name]: value }));
     if (fieldErrors[name] && !['first_name', 'middle_name', 'last_name'].includes(name)) setFieldErrors(prev => ({ ...prev, [name]: '' }));
     if (error) setError('');
@@ -362,6 +363,7 @@ const scrollToField = (name) => {
   else if (formData.confirmPassword !== formData.password)
                                     markError('confirmPassword', 'Passwords do not match');
 
+    if (!agreed) markError('terms', 'Please agree to the Terms and Privacy Notice');
   setFieldErrors(newFieldErrors);
 
   if (firstError) {
@@ -508,15 +510,16 @@ const handleOtpPaste = (e) => {
     }
   };
 
+  const expiryTimerRef = React.useRef(null);
   const startExpiryCountdown = () => {
+    clearInterval(expiryTimerRef.current);
     setCodeExpiry(120);
-    const iv = setInterval(() => {
+    expiryTimerRef.current = setInterval(() => {
       setCodeExpiry(prev => {
-        if (prev <= 1) { clearInterval(iv); return 0; }
+        if (prev <= 1) { clearInterval(expiryTimerRef.current); return 0; }
         return prev - 1;
       });
     }, 1000);
-    return iv;
   };
 
   const formatExpiry = (secs) => {
@@ -971,6 +974,23 @@ const handleOtpPaste = (e) => {
                       </Col>
                     </Row>
 
+                                        <div className="mt-2">
+                      <div style={{ display:'flex', alignItems:'flex-start', gap:'0.6rem', fontSize:'0.9rem', color:'#555' }}>
+                        <input type="checkbox" id="terms" checked={agreed} disabled={loading}
+                          ref={el => fieldRefs.current['terms'] = el}
+                          onChange={e => { setAgreed(e.target.checked); setFieldErrors(prev => ({ ...prev, terms: '' })); }}
+                          style={{ width:'18px', height:'18px', marginTop:'2px', accentColor:'#ffc107', flexShrink:0 }} />
+                        <span>
+                          <label htmlFor="terms">I have read and agree to the</label>{' '}
+                          <button type="button" onClick={() => setShowTerms(true)}
+                            style={{ background:'none', border:'none', padding:0, color:'#b38600', fontWeight:700, textDecoration:'underline' }}>
+                            Terms and Privacy Notice
+                          </button>, and I consent to the collection and use of my information.
+                        </span>
+                      </div>
+                      <FieldError msg={fieldErrors.terms} />
+                    </div>
+
                     {/* Submit */}
                     <div className="text-center mt-3">
                       <Button type="submit" disabled={loading} size="lg" className="border-0"
@@ -1017,6 +1037,30 @@ const handleOtpPaste = (e) => {
             </Col>
           </Row>
         </Container>
+
+                {showTerms && (
+          <div style={{ position:'fixed', inset:0, zIndex:99999, background:'rgba(0,0,0,0.45)', display:'flex', alignItems:'center', justifyContent:'center', padding:'1rem' }}>
+            <div role="dialog" aria-modal="true" aria-label="Terms and Privacy Notice"
+              style={{ background:'#fff', borderRadius:'20px', padding:'1.5rem', maxWidth:'520px', width:'100%', maxHeight:'85vh', display:'flex', flexDirection:'column' }}>
+              <h5 style={{ fontWeight:700 }}>Terms and Privacy Notice</h5>
+              <div style={{ overflowY:'auto', fontSize:'0.88rem', color:'#4b5563', lineHeight:1.6 }}>
+                <p>PetUnity handles your personal data in line with the Data Privacy Act of 2012 (Republic Act No. 10173).</p>
+                <p><strong>What we collect:</strong> your name, birthdate, gender, phone number, email and account details, plus information you later submit or upload, such as ID, pet details, photos, reports and locations.</p>
+                <p><strong>Why:</strong> to create and verify your account, manage pet vaccination records, act on reports, and contact you.</p>
+                <p><strong>Who can see it:</strong> authorized City Veterinary Office personnel. If you post a missing pet, its photo, details, last seen location and your contact number are visible to other community users.</p>
+                <p><strong>Your rights:</strong> you may ask to access, correct or delete your data, object to its processing, withdraw consent, or file a complaint with the National Privacy Commission. Contact the City Veterinary Office for requests.</p>
+                <p><strong>Your responsibilities:</strong> give accurate information, submit only truthful reports, and keep your password private. False reports or misuse may lead to account suspension.</p>
+              </div>
+              <div style={{ display:'flex', gap:'0.65rem', marginTop:'1rem' }}>
+                <Button variant="light" onClick={() => setShowTerms(false)} style={{ flex:1 }}>Close</Button>
+                <Button variant="warning" style={{ flex:1, fontWeight:700 }}
+                  onClick={() => { setAgreed(true); setFieldErrors(prev => ({ ...prev, terms: '' })); setShowTerms(false); }}>
+                  I agree
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Exit Confirmation Modal (Step 1 → leave page) ── */}
         {showExitConfirm && (
