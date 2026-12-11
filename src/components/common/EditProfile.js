@@ -67,6 +67,7 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
   const isOwner = user?.role === 'pet_owner';
 
   const verificationStatus = user?.verification_status;
+  const nameLocked = isOwner && verificationStatus === 'fully_verified';
 
   const profileFieldsDisabled = isAdmin || isClinic || isSuperAdmin;
   const canEditProfile = !isClinic && !isAdmin && !isSuperAdmin;
@@ -74,6 +75,8 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
   const lockedHint =
     isAdmin || isClinic || isSuperAdmin
       ? 'Profile details for this account are managed by the City Veterinary Office.'
+      : nameLocked
+      ? "Your account is fully verified, so your name can't be changed. Contact the City Veterinary Office if it needs to be corrected."
       : null;
 
   const from = location.state?.from || (
@@ -316,10 +319,12 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
 
     const payload = {};
     if (canEditProfile) {
-      payload.first_name      = formData.first_name;
-      payload.middle_name     = formData.middle_name;
-      payload.last_name       = formData.last_name;
-      payload.phone           = formData.phone;
+      if (!nameLocked) {
+        payload.first_name  = formData.first_name;
+        payload.middle_name = formData.middle_name;
+        payload.last_name   = formData.last_name;
+      }
+      payload.phone         = formData.phone;
     }
     // Always include secondary_email regardless of verification status
     payload.secondary_email = formData.secondary_email.trim().toLowerCase() || null;
@@ -825,7 +830,7 @@ const copyResetField = async (text, field) => {
                     <input id="ep-first" className={fieldClass('first_name')} type="text" name="first_name" value={formData.first_name}
                       onChange={handleChange} onKeyDown={blockDigits} onBlur={handleNameBlur('first_name')}
 onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[0-9]/.test(t)) e.preventDefault(); }}
-placeholder="First name" disabled={loading || profileFieldsDisabled} maxLength={30} />
+placeholder="First name" disabled={loading || profileFieldsDisabled || nameLocked} maxLength={30} />
                     <FieldError msg={fieldErrors.first_name} />
                   </Col>
                   <Col xs={12} md={4}>
@@ -833,7 +838,7 @@ placeholder="First name" disabled={loading || profileFieldsDisabled} maxLength={
                     <input id="ep-middle" className={fieldClass('middle_name')} type="text" name="middle_name" value={formData.middle_name}
                       onChange={handleChange} onKeyDown={blockDigits} onBlur={handleNameBlur('middle_name')}
 onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[0-9]/.test(t)) e.preventDefault(); }}
-placeholder={profileFieldsDisabled ? '—' : 'Middle name'} disabled={loading || profileFieldsDisabled} maxLength={30} />
+placeholder={profileFieldsDisabled || nameLocked ? '—' : 'Middle name'} disabled={loading || profileFieldsDisabled || nameLocked} maxLength={30} />
                     <FieldError msg={fieldErrors.middle_name} />
                   </Col>
                   <Col xs={12} md={4}>
@@ -841,7 +846,7 @@ placeholder={profileFieldsDisabled ? '—' : 'Middle name'} disabled={loading ||
                     <input id="ep-last" className={fieldClass('last_name')} type="text" name="last_name" value={formData.last_name}
                       onChange={handleChange} onKeyDown={blockDigits} onBlur={handleNameBlur('last_name')}
 onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/[0-9]/.test(t)) e.preventDefault(); }}
-placeholder="Last name" disabled={loading || profileFieldsDisabled} maxLength={30} />
+placeholder="Last name" disabled={loading || profileFieldsDisabled || nameLocked} maxLength={30} />
                     <FieldError msg={fieldErrors.last_name} />
                   </Col>
                 </Row>
