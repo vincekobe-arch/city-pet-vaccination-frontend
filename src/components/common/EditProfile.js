@@ -51,6 +51,16 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
   const [emailCodeExpiry, setEmailCodeExpiry] = useState(0);
   const [emailVerifySuccess, setEmailVerifySuccess] = useState('');
 
+  // Verification required before saving name/phone/password changes (pet owners only)
+  const [showProfileVerify, setShowProfileVerify] = useState(false);
+  const [profileVerifyCode, setProfileVerifyCode] = useState('');
+  const [profileVerifyLoading, setProfileVerifyLoading] = useState(false);
+  const [profileVerifyError, setProfileVerifyError] = useState('');
+  const [profileResendCooldown, setProfileResendCooldown] = useState(0);
+  const [profileCodeExpiry, setProfileCodeExpiry] = useState(0);
+  const pendingPayloadRef = useRef(null);
+  const pendingChangingPasswordRef = useRef(false);
+
   const isClinic = user?.role === 'private_clinic';
   const isAdmin = user?.role === 'barangay_official';
   const isSuperAdmin = user?.role === 'super_admin';
@@ -308,24 +318,56 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
       return;
     }
 
+    const payload = {};
+    if (canEditProfile) {
+      payload.first_name      = formData.first_name;
+      payload.middle_name     = formData.middle_name;
+      payload.last_name       = formData.last_name;
+      payload.phone           = formData.phone;
+    }
+    // Always include secondary_email regardless of verification status
+    payload.secondary_email = formData.secondary_email.trim().toLowerCase() || null;
+    if (changingPassword) {
+      payload.current_password = formData.current_password;
+      payload.password         = formData.new_password;
+    }
+
+    // Pet owners must confirm with an emailed code whenever they change anything
+    // besides their backup email — a backup-email-only save still goes through instantly.
+    const base = initialFormRef.current;
+    const nonEmailChanged =
+      formData.first_name !== base.first_name ||
+      formData.middle_name !== base.middle_name ||
+      formData.last_name !== base.last_name ||
+      formData.phone !== base.phone;
+    const needsOtp = isOwner && (nonEmailChanged || changingPassword);
+
+    if (needsOtp) {
+      setLoading(true);
+      setError('');
+      try {
+        await api.post('/verification/send', { email: user.email, name: formData.first_name });
+        pendingPayloadRef.current = payload;
+        pendingChangingPasswordRef.current = changingPassword;
+        setProfileVerifyCode('');
+        setProfileVerifyError('');
+        setShowProfileVerify(true);
+        startProfileExpiry();
+      } catch (err) {
+        setError(err.response?.data?.error || 'Failed to send verification code.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    await performSave(payload, changingPassword);
+  };
+
+  const performSave = async (payload, changingPassword) => {
     setLoading(true);
     setError('');
-
     try {
-      const payload = {};
-      if (canEditProfile) {
-        payload.first_name      = formData.first_name;
-        payload.middle_name     = formData.middle_name;
-        payload.last_name       = formData.last_name;
-        payload.phone           = formData.phone;
-      }
-      // Always include secondary_email regardless of verification status
-      payload.secondary_email = formData.secondary_email.trim().toLowerCase() || null;
-      if (changingPassword) {
-        payload.current_password = formData.current_password;
-        payload.password         = formData.new_password;
-      }
-
       let endpoint;
       if (isClinic) endpoint = '/clinics/change-password';
       else if (isAdmin || isSuperAdmin) endpoint = '/officials/change-password';
@@ -367,6 +409,49 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
       setError(err.response?.data?.error || 'Update failed. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const startProfileExpiry = () => {
+    setProfileCodeExpiry(120);
+    const iv = setInterval(() => {
+      setProfileCodeExpiry(prev => { if (prev <= 1) { clearInterval(iv); return 0; } return prev - 1; });
+    }, 1000);
+  };
+
+  const handleVerifyProfileChanges = async () => {
+    if (profileVerifyCode.length !== 6 || profileCodeExpiry === 0 || profileVerifyLoading) return;
+    setProfileVerifyLoading(true);
+    setProfileVerifyError('');
+    try {
+      await api.post('/verification/verify', { email: user.email, code: profileVerifyCode });
+      setShowProfileVerify(false);
+      setProfileVerifyCode('');
+      await performSave(pendingPayloadRef.current, pendingChangingPasswordRef.current);
+      pendingPayloadRef.current = null;
+    } catch (err) {
+      setProfileVerifyError(err.response?.data?.error || err.response?.data?.message || 'Invalid or expired code.');
+    } finally {
+      setProfileVerifyLoading(false);
+    }
+  };
+
+  const handleResendProfileCode = async () => {
+    if (profileResendCooldown > 0) return;
+    setProfileVerifyLoading(true);
+    setProfileVerifyError('');
+    try {
+      await api.post('/verification/send', { email: user.email, name: formData.first_name });
+      setProfileVerifyCode('');
+      startProfileExpiry();
+      setProfileResendCooldown(60);
+      const iv = setInterval(() => {
+        setProfileResendCooldown(prev => { if (prev <= 1) { clearInterval(iv); return 0; } return prev - 1; });
+      }, 1000);
+    } catch (err) {
+      setProfileVerifyError(err.response?.data?.error || 'Failed to resend code.');
+    } finally {
+      setProfileVerifyLoading(false);
     }
   };
 
@@ -1205,6 +1290,114 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
                 style={{ flex: 1 }}
                 disabled={emailVerifyLoading}
                 onClick={() => { setShowEmailVerify(false); setEmailVerifyCode(''); setEmailVerifyError(''); }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile-changes verification modal (pet owners only) */}
+      {showProfileVerify && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1070, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem', maxWidth: '420px', width: 'calc(100% - 2rem)', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', textAlign: 'center', animation: 'epIn 0.3s ease-out' }}>
+            <div style={{ width: '58px', height: '58px', borderRadius: '16px', background: 'rgba(255,193,7,0.14)', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', color: '#e0a800' }}>
+              <i className="fas fa-shield-alt" />
+            </div>
+            <h5 style={{ fontWeight: '700', color: darkMode ? '#f0f0f0' : '#1a1a1a', marginBottom: '0.4rem' }}>Confirm these changes</h5>
+            <p style={{ fontSize: '0.88rem', color: darkMode ? '#9a9a9a' : '#6b7280', lineHeight: 1.55, marginBottom: '0.5rem' }}>
+              We sent a 6-digit code to
+            </p>
+            <p style={{ fontWeight: '700', color: '#e0a800', marginBottom: '1.25rem', fontSize: '0.95rem' }}>{user?.email}</p>
+
+            {profileVerifyError && (
+              <div style={{ background: 'rgba(220,53,69,0.08)', border: '1px solid rgba(220,53,69,0.25)', borderRadius: '10px', padding: '0.65rem 0.9rem', marginBottom: '1rem', fontSize: '0.85rem', color: '#dc3545', display: 'flex', gap: '0.5rem', alignItems: 'center', textAlign: 'left' }}>
+                <i className="fas fa-exclamation-circle" />{profileVerifyError}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              {[0,1,2,3,4,5].map(i => (
+                <input
+                  key={i}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={profileVerifyCode[i] || ''}
+                  disabled={profileVerifyLoading}
+                  onChange={e => {
+                    const digit = e.target.value.replace(/\D/g, '').slice(-1);
+                    const arr = profileVerifyCode.split('');
+                    arr[i] = digit || '';
+                    const next = arr.join('').slice(0, 6);
+                    setProfileVerifyCode(next);
+                    if (digit && i < 5) document.getElementById(`ep-potp-${i+1}`)?.focus();
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Backspace' && !profileVerifyCode[i] && i > 0) {
+                      document.getElementById(`ep-potp-${i-1}`)?.focus();
+                      const arr = profileVerifyCode.split('');
+                      arr[i-1] = '';
+                      setProfileVerifyCode(arr.join(''));
+                      e.preventDefault();
+                    }
+                  }}
+                  onPaste={e => {
+                    e.preventDefault();
+                    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                    if (pasted) { setProfileVerifyCode(pasted); document.getElementById(`ep-potp-${Math.min(pasted.length, 5)}`)?.focus(); }
+                  }}
+                  id={`ep-potp-${i}`}
+                  style={{
+                    width: '44px', height: '52px', borderRadius: '12px',
+                    border: profileVerifyCode[i] ? '2.5px solid #e0a800' : `2.5px dashed ${darkMode ? '#444' : '#d1d5db'}`,
+                    fontSize: '1.5rem', fontWeight: 'bold', textAlign: 'center',
+                    background: darkMode ? '#1a1a1a' : 'rgba(255,193,7,0.04)',
+                    color: darkMode ? '#f0f0f0' : '#1a1a1a', outline: 'none',
+                  }}
+                />
+              ))}
+            </div>
+
+            <div style={{ marginBottom: '1.25rem', fontSize: '0.84rem' }}>
+              {profileCodeExpiry > 0 ? (
+                <span style={{ color: profileCodeExpiry <= 30 ? '#dc3545' : (darkMode ? '#9a9a9a' : '#6b7280'), fontWeight: profileCodeExpiry <= 30 ? '700' : '400' }}>
+                  <i className="fas fa-clock me-1" />Code expires in <strong>{formatExpiry(profileCodeExpiry)}</strong>
+                </span>
+              ) : (
+                <span style={{ color: '#dc3545', fontWeight: '700' }}>
+                  <i className="fas fa-times-circle me-1" />Code expired — please resend
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="ep-btn primary"
+              style={{ width: '100%', marginBottom: '0.65rem' }}
+              disabled={profileVerifyLoading || profileVerifyCode.length !== 6 || profileCodeExpiry === 0}
+              onClick={handleVerifyProfileChanges}
+            >
+              {profileVerifyLoading ? <span className="ep-dots"><span /><span /><span /></span> : <><i className="fas fa-check" />Confirm & Save Changes</>}
+            </button>
+
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="ep-btn ghost"
+                style={{ flex: 1 }}
+                disabled={profileVerifyLoading || profileResendCooldown > 0}
+                onClick={handleResendProfileCode}
+              >
+                {profileResendCooldown > 0 ? `Resend in ${profileResendCooldown}s` : <><i className="fas fa-redo" />Resend</>}
+              </button>
+              <button
+                type="button"
+                className="ep-btn ghost"
+                style={{ flex: 1 }}
+                disabled={profileVerifyLoading}
+                onClick={() => { setShowProfileVerify(false); setProfileVerifyCode(''); setProfileVerifyError(''); pendingPayloadRef.current = null; }}
               >
                 Cancel
               </button>
