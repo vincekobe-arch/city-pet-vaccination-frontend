@@ -67,17 +67,13 @@ const [showPasswords, setShowPasswords] = useState({ current: false, new: false,
   const isOwner = user?.role === 'pet_owner';
 
   const verificationStatus = user?.verification_status;
-  const isVerificationLocked =
-    isOwner && ['pending', 'semi_verified', 'fully_verified'].includes(verificationStatus);
 
-  const profileFieldsDisabled = isAdmin || isClinic || isSuperAdmin || isVerificationLocked;
-  const canEditProfile = !isClinic && !isAdmin && !isSuperAdmin && !isVerificationLocked;
+  const profileFieldsDisabled = isAdmin || isClinic || isSuperAdmin;
+  const canEditProfile = !isClinic && !isAdmin && !isSuperAdmin;
 
   const lockedHint =
     isAdmin || isClinic || isSuperAdmin
       ? 'Profile details for this account are managed by the City Veterinary Office.'
-      : isVerificationLocked
-      ? `Your account is ${verificationStatus.replace(/_/g, ' ')}, so only your password can be changed.`
       : null;
 
   const from = location.state?.from || (
@@ -1142,6 +1138,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
           <div style={{
+            zoom: 0.75,
             background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem',
             maxWidth: '400px', width: 'calc(100% - 2rem)',
             boxShadow: '0 24px 60px rgba(0,0,0,0.2)',
@@ -1187,7 +1184,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
       {/* Email verification modal */}
       {showEmailVerify && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1070, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem', maxWidth: '420px', width: 'calc(100% - 2rem)', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', textAlign: 'center', animation: 'epIn 0.3s ease-out' }}>
+          <div style={{ zoom: 0.75, background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem', maxWidth: '420px', width: 'calc(100% - 2rem)', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', textAlign: 'center', animation: 'epIn 0.3s ease-out' }}>
             <div style={{ width: '58px', height: '58px', borderRadius: '16px', background: 'rgba(255,193,7,0.14)', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', color: '#e0a800' }}>
               <i className="fas fa-envelope-open-text" />
             </div>
@@ -1301,7 +1298,7 @@ onPaste={(e) => { const t = e.clipboardData.getData('text'); if (/\D/.test(t)) e
       {/* Profile-changes verification modal (pet owners only) */}
       {showProfileVerify && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1070, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem', maxWidth: '420px', width: 'calc(100% - 2rem)', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', textAlign: 'center', animation: 'epIn 0.3s ease-out' }}>
+          <div style={{ zoom: 0.75, background: darkMode ? '#141414' : '#fff', borderRadius: '20px', padding: '2rem', maxWidth: '420px', width: 'calc(100% - 2rem)', boxShadow: '0 24px 60px rgba(0,0,0,0.2)', textAlign: 'center', animation: 'epIn 0.3s ease-out' }}>
             <div style={{ width: '58px', height: '58px', borderRadius: '16px', background: 'rgba(255,193,7,0.14)', margin: '0 auto 1rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', color: '#e0a800' }}>
               <i className="fas fa-shield-alt" />
             </div>
